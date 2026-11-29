@@ -1,0 +1,1026 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Migration Corridor Explorer</title>
+<meta name="description" content="Linked map, chord diagram and sender-receiver chart of UN international migrant stock, 1990-2024.">
+<link rel="stylesheet" href="lib/fonts/fonts.css">
+<style>
+/* Layout: one-screen atlas. Big map + profile strip on the left, region chord over sender/receiver plot on the right. */
+:root {
+  --bg: #f5f6f4;         /* page */
+  --panel: #fcfcfb;      /* chart surface */
+  --ink: #17191b;        /* primary text */
+  --ink-2: #4f5357;      /* secondary text */
+  --ink-3: #8a8e91;      /* muted text, ticks */
+  --line: #e2e3df;       /* panel borders, grid */
+  --grid: #ecedea;
+  --land: #e6e6e1;       /* countries with no data */
+  --border: #fcfcfb;     /* country borders */
+  --flow: #24272b;       /* neutral corridor ink */
+  --accent: #2a78d6;
+  --in: #2a6fc4;         /* arriving (net receiver side) */
+  --out: #cf3f3c;        /* leaving (net sender side) */
+  /* diverging net-balance classes, red = net sender, blue = net receiver, grey midpoint */
+  --d-4: #a8312d; --d-3: #d65a52; --d-2: #ec998f; --d-1: #f6b6ac;
+  --d0: #e9e8e3;
+  --d1: #b8d4f5; --d2: #97bfe9; --d3: #4f90d8; --d4: #1f5ea9;
+  /* region identity (categorical, fixed order) */
+  --r0: #2a78d6; --r1: #eb6834; --r2: #1baf7a; --r3: #eda100;
+  --r4: #d7429b; --r5: #008300; --r6: #6250d6; --r7: #e34948;
+  /* share of women in a corridor (diverging, purple = mostly men, orange = mostly women, grey = balanced) */
+  --w-2: #4f2f94; --w-1: #9b59cf; --w0: #a8a8a8; --w1: #d9822b; --w2: #a14d06;
+  --f-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "Inter", "Helvetica Neue", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121312; --panel: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --ink-3: #8f8e86;
+    --line: #2c2d2a; --grid: #262724; --land: #2b2c29; --border: #1a1a19; --flow: #f0efec;
+    --accent: #3987e5; --in: #5a9cf0; --out: #ec6f6a;
+    --d-4: #f07b73; --d-3: #c2524b; --d-2: #85372f; --d-1: #4d2a26;
+    --d0: #33332f;
+    --d1: #233650; --d2: #2b5487; --d3: #3d7fd2; --d4: #7fb4f2;
+    --r0: #3987e5; --r1: #d95926; --r2: #199e70; --r3: #c98500;
+    --r4: #d55181; --r5: #0ca30c; --r6: #9085e9; --r7: #e66767;
+    --w-2: #b7a2f7; --w-1: #9972ca; --w0: #616161; --w1: #c46f22; --w2: #f7b56a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121312; --panel: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --ink-3: #8f8e86;
+  --line: #2c2d2a; --grid: #262724; --land: #2b2c29; --border: #1a1a19; --flow: #f0efec;
+  --accent: #3987e5; --in: #5a9cf0; --out: #ec6f6a;
+  --d-4: #f07b73; --d-3: #c2524b; --d-2: #85372f; --d-1: #4d2a26;
+  --d0: #33332f;
+  --d1: #233650; --d2: #2b5487; --d3: #3d7fd2; --d4: #7fb4f2;
+  --r0: #3987e5; --r1: #d95926; --r2: #199e70; --r3: #c98500;
+  --r4: #d55181; --r5: #0ca30c; --r6: #9085e9; --r7: #e66767;
+  --w-2: #b7a2f7; --w-1: #9972ca; --w0: #616161; --w1: #c46f22; --w2: #f7b56a;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 13px; }
+* { box-sizing: border-box; }
+.app {
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) minmax(0, 0.44fr) auto;
+  gap: 10px;
+  padding-block: 10px 8px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 24px; }
+.titles { min-width: 0; flex: 1 1 420px; }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: 22px; letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+.question { margin: 2px 0 0; color: var(--ink-2); font-size: 13px; max-width: 78ch; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.yearbox { display: flex; align-items: center; gap: 10px; }
+.year-big { font-family: var(--f-display); font-weight: 700; font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; min-width: 2.6ch; }
+.slider-wrap { display: flex; flex-direction: column; width: 200px; }
+input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
+.ticks { display: flex; justify-content: space-between; font-size: 10px; color: var(--ink-3); font-variant-numeric: tabular-nums; padding: 0 2px; }
+button, select, .search input {
+  font: inherit; font-size: 12px; color: var(--ink); background: var(--panel);
+  border: 1px solid var(--line); border-radius: 5px; padding: 5px 9px; cursor: pointer;
+}
+button:hover, select:hover { border-color: var(--ink-3); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: var(--panel); color: var(--ink-2); }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--panel); }
+.tour-btn { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.tour-btn:hover { border-color: var(--ink); }
+.tour { position: absolute; left: 10px; top: 8px; z-index: 6; width: min(330px, calc(100% - 64px)); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.16); padding: 12px 14px 10px; }
+.tour .step { font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+.tour h3 { font-family: var(--f-display); font-size: 16px; line-height: 1.25; margin: 3px 0 5px; text-wrap: balance; }
+.tour p { margin: 0 0 10px; color: var(--ink-2); font-size: 12.5px; line-height: 1.5; }
+.tour .nav { display: flex; align-items: center; gap: 8px; }
+.tour .dots { display: flex; gap: 4px; margin-right: auto; }
+.tour .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+.tour .dots i.on { background: var(--accent); }
+.tour .x { position: absolute; right: 6px; top: 6px; border: 0; background: transparent; font-size: 16px; line-height: 1; padding: 4px 7px; color: var(--ink-3); }
+.tour .next { background: var(--ink); color: var(--panel); border-color: var(--ink); font-weight: 600; }
+.tour[hidden] { display: none !important; }
+.wbins { display: flex; }
+.wbins span { width: 34px; height: 9px; display: block; }
+.wlab { display: flex; width: 170px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.wlab span { width: 34px; text-align: center; }
+.play { width: 34px; height: 30px; padding: 0; display: grid; place-items: center; }
+.play svg { width: 14px; height: 14px; fill: currentColor; }
+.search input { cursor: text; width: 128px; }
+label.ctl { display: flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 12px; }
+.crumb { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
+.chip { display: inline-flex; align-items: center; gap: 6px; background: var(--ink); color: var(--panel); border-radius: 999px; padding: 3px 4px 3px 10px; font-weight: 600; }
+.chip button { background: transparent; border: 0; color: inherit; padding: 0 6px; font-size: 14px; line-height: 1; }
+.chip[hidden] { display: none !important; }
+
+.panel { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; padding: 8px 12px 0; }
+.panel-head h2 { font-family: var(--f-display); font-weight: 600; font-size: 14px; margin: 0; letter-spacing: 0.005em; }
+.panel-head .sub { color: var(--ink-3); font-size: 11.5px; }
+.panel-body { position: relative; flex: 1 1 auto; min-height: 0; }
+.panel-body > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#map-panel { grid-column: 1; grid-row: 2; }
+#profile-panel { grid-column: 1; grid-row: 3; }
+.right { grid-column: 2; grid-row: 2 / 4; display: grid; grid-template-rows: minmax(0, 1.08fr) minmax(0, 1fr); gap: 10px; min-height: 0; min-width: 0; }
+footer { grid-column: 1 / -1; color: var(--ink-3); font-size: 11px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; }
+footer a { color: var(--ink-2); }
+
+.legend { position: absolute; left: 10px; bottom: 8px; background: color-mix(in srgb, var(--panel) 88%, transparent); border-radius: 5px; padding: 6px 8px; font-size: 10.5px; color: var(--ink-2); pointer-events: none; display: flex; gap: 16px; align-items: flex-end; }
+.legend .ttl { font-weight: 600; color: var(--ink); margin-bottom: 3px; font-size: 10.5px; }
+.bins { display: flex; }
+.bins span { width: 22px; height: 9px; display: block; }
+.binlab { display: flex; justify-content: space-between; width: 198px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.ends { display: flex; justify-content: space-between; width: 198px; margin-top: 1px; color: var(--ink-3); }
+.flowkey { display: flex; gap: 10px; align-items: flex-end; }
+.flowkey svg { overflow: visible; }
+.dirkey { display: flex; gap: 10px; }
+.dirkey i { display: inline-block; width: 18px; height: 4px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+.zoomhint { position: absolute; right: 10px; bottom: 8px; font-size: 10.5px; color: var(--ink-3); pointer-events: none; }
+.mapbtns { position: absolute; right: 10px; top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.mapbtns button { width: 28px; height: 28px; padding: 0; font-size: 15px; line-height: 1; }
+
+.tip { position: fixed; z-index: 20; pointer-events: none; background: var(--panel); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 6px 20px rgb(0 0 0 / 0.12); border-radius: 6px; padding: 7px 9px; font-size: 12px; max-width: 280px; line-height: 1.4; }
+.tip b { font-family: var(--f-display); font-weight: 600; }
+.tip .k { color: var(--ink-3); }
+.tip .num { font-variant-numeric: tabular-nums; }
+
+svg text { font-family: var(--f-body); fill: var(--ink-2); }
+.axis text { font-size: 10px; fill: var(--ink-3); font-variant-numeric: tabular-nums; }
+.axis path, .axis line { stroke: var(--line); }
+.gridline { stroke: var(--grid); }
+.country { stroke: var(--border); stroke-width: 0.5px; vector-effect: non-scaling-stroke; cursor: pointer; }
+.country.nodata { fill: var(--land); cursor: default; }
+.country.sel { stroke: var(--ink); stroke-width: 1.6px; }
+.country.hov { stroke: var(--ink); stroke-width: 1px; }
+.flow { cursor: pointer; }
+.b-4 { fill: var(--d-4); } .b-3 { fill: var(--d-3); } .b-2 { fill: var(--d-2); } .b-1 { fill: var(--d-1); }
+.b0 { fill: var(--d0); } .b1 { fill: var(--d1); } .b2 { fill: var(--d2); } .b3 { fill: var(--d3); } .b4 { fill: var(--d4); }
+.dim { opacity: 0.12; }
+.list-title { font-size: 11px; font-weight: 600; fill: var(--ink); }
+.empty-note { font-size: 11px; fill: var(--ink-3); }
+
+@media (max-width: 980px) {
+  html, body { height: auto; }
+  .app { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  #map-panel, #profile-panel, .right { grid-column: 1; grid-row: auto; }
+  #map-panel .panel-body { aspect-ratio: 1.7; }
+  .right { grid-template-rows: none; }
+  #chord-panel .panel-body { aspect-ratio: 1.15; }
+  #scatter-panel .panel-body { aspect-ratio: 1.25; }
+  .legend { position: static; flex-wrap: wrap; background: none; padding: 6px 12px 10px; }
+  .zoomhint { display: none; }
+  #profile-panel .panel-body { aspect-ratio: 0.95; }
+  .slider-wrap { width: 180px; }
+  .tour { position: fixed; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); top: auto; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); width: auto; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="titles">
+      <h1>Where the world's migrants were born, and where they live now</h1>
+      <p class="question">How have the main migration corridors shifted since 1990, and which countries have flipped from sending migrants to receiving them, or the other way round?</p>
+    </div>
+    <div class="controls">
+      <button class="tour-btn" id="tour-start" title="A 7-step guided tour of the main findings">Take the tour</button>
+      <div class="yearbox">
+        <button class="play" id="play" aria-label="Play animation 1990 to 2024" title="Play 1990 to 2024 (space)">
+          <svg viewBox="0 0 14 14" id="play-icon"><path d="M2 1l11 6-11 6z"/></svg>
+        </button>
+        <div class="year-big" id="year-label" aria-live="polite">2024</div>
+        <div class="slider-wrap">
+          <input type="range" id="year" min="0" max="7" step="1" value="7" aria-label="Year">
+          <div class="ticks" id="ticks"></div>
+        </div>
+      </div>
+      <label class="ctl" for="topn">Corridors
+        <select id="topn">
+          <option value="25">top 25</option>
+          <option value="50" selected>top 50</option>
+          <option value="100">top 100</option>
+        </select>
+      </label>
+      <div class="ctl" role="group" aria-label="Colour corridors by"><span style="color:var(--ink-2);font-size:12px;margin-right:6px">Colour by</span><div class="seg">
+        <button id="lay-size" aria-pressed="true" title="Corridors in neutral ink, countries by net balance">Net balance</button>
+        <button id="lay-women" aria-pressed="false" title="Colour corridors and ribbons by the share of women">Share of women</button>
+      </div></div>
+      <button id="flip" aria-pressed="false" title="Highlight countries whose net balance changed sign since 1990">Show flipped countries</button>
+      <div class="search">
+        <input id="search" list="country-list" placeholder="Find a country" aria-label="Find a country" autocomplete="off">
+        <datalist id="country-list"></datalist>
+      </div>
+      <div class="crumb"><span id="crumb-world">Showing the whole world</span><span class="chip" id="chip" hidden><span id="chip-text"></span><button id="clear" aria-label="Clear selection" title="Clear selection (Esc)">×</button></span></div>
+    </div>
+  </header>
+
+  <section class="panel" id="map-panel">
+    <div class="panel-head">
+      <h2>Corridors on the map</h2>
+      <span class="sub" id="map-sub">Largest country-to-country corridors, tapering from origin to destination. Country fill shows net balance.</span>
+    </div>
+    <div class="panel-body" id="map-body">
+      <svg id="map" role="img" aria-label="World map of migration corridors"></svg>
+      <div class="tour" id="tour" hidden role="dialog" aria-label="Guided tour" aria-live="polite">
+        <button class="x" id="tour-x" aria-label="End tour" title="End tour (Esc)">×</button>
+        <div class="step" id="tour-step"></div>
+        <h3 id="tour-h"></h3>
+        <p id="tour-p"></p>
+        <div class="nav"><div class="dots" id="tour-dots"></div><button id="tour-back">Back</button><button class="next" id="tour-next">Next</button></div>
+      </div>
+      <div class="mapbtns"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset zoom" title="Reset zoom">⟲</button></div>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="zoomhint">Scroll or pinch to zoom · click a country to focus</div>
+  </section>
+
+  <section class="panel" id="profile-panel">
+    <div class="panel-head">
+      <h2 id="profile-title">World</h2>
+      <span class="sub" id="profile-sub"></span>
+    </div>
+    <div class="panel-body"><svg id="profile" role="img" aria-label="Profile of the current selection over time"></svg></div>
+  </section>
+
+  <div class="right">
+    <section class="panel" id="chord-panel">
+      <div class="panel-head">
+        <h2>Between regions</h2>
+        <span class="sub" id="chord-sub">Ribbons run from region of birth to region of residence. Click an arc or ribbon.</span>
+      </div>
+      <div class="panel-body"><svg id="chord" role="img" aria-label="Chord diagram of migrants between world regions"></svg></div>
+    </section>
+    <section class="panel" id="scatter-panel">
+      <div class="panel-head">
+        <h2>Senders and receivers</h2>
+        <span class="sub" id="scatter-sub">Each circle is a country (population 500k+). Above the line: more immigrants than emigrants.</span>
+      </div>
+      <div class="panel-body"><svg id="scatter" role="img" aria-label="Scatter plot of immigrants versus emigrants per 100 residents"></svg></div>
+    </section>
+  </div>
+
+  <footer>
+    <span>Data: UN DESA Population Division, <a href="https://www.un.org/development/desa/pd/content/international-migrant-stock" target="_blank" rel="noopener">International Migrant Stock 2024</a> (CC BY 3.0 IGO). A migrant is a person living outside their country of birth or citizenship at mid-year. <span id="unk-note"></span></span>
+    <span>CS7DS4 Assignment 3 · built with D3.js</span>
+  </footer>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script src="lib/d3.v7.min.js"></script>
+<script src="lib/topojson-client.min.js"></script>
+<script>
+"use strict";
+(async function () {
+  // ------------------------------------------------------------------ data
+  const [D, world, cent] = await Promise.all([
+    fetch("data/migration.json").then(r => r.json()),
+    fetch("data/world-50m.json").then(r => r.json()),
+    fetch("data/centroids.json").then(r => r.json()),
+  ]);
+  const YEARS = D.years, NY = YEARS.length;
+  const REG = D.regions;
+  const SHORT_REG = ["Northern America", "Latin Am. & Caribbean", "Europe", "Sub-Saharan Africa", "N. Africa & W. Asia", "Central & S. Asia", "East & SE Asia", "Oceania"];
+  const C = new Map();
+  for (const c of D.countries) {
+    c.net = c.imm.map((v, i) => v - c.emi[i]);
+    c.netPct = c.net.map((v, i) => c.pop[i] ? 100 * v / c.pop[i] : 0);
+    c.immP = c.imm.map((v, i) => c.pop[i] ? 100 * v / c.pop[i] : 0);
+    c.emiP = c.emi.map((v, i) => c.pop[i] ? 100 * v / c.pop[i] : 0);
+    c.xy = cent[c.id] || null;
+    C.set(c.id, c);
+  }
+  const CORR = D.corridors.map(r => ({ o: r[0], d: r[1], v: r.slice(2, 10), f: r.slice(10, 18) }))
+    .filter(k => C.get(k.o).xy && C.get(k.d).xy);
+  const FLOW_MAX = d3.max(CORR, k => d3.max(k.v));       // fixed across years: animation stays honest
+
+  // ------------------------------------------------------------------ state
+  const S = { y: NY - 1, country: null, region: null, ribbon: null, flip: false, topN: 50, hover: null, playing: null, layer: "size" };
+  // share-of-women classes (%): <30 | 30-45 | 45-55 | 55-70 | >70
+  const W_EDGES = [30, 45, 55, 70];
+  const wCls = p => p < W_EDGES[0] ? -2 : p < W_EDGES[1] ? -1 : p <= W_EDGES[2] ? 0 : p <= W_EDGES[3] ? 1 : 2;
+  const wCol = p => p == null || p < 0 ? "var(--flow)" : `var(--w${wCls(p)})`;
+  const women = () => S.layer === "women";
+  const wPct = (f, t) => t ? Math.round(100 * f / t) : -1;
+  const wTxt = p => p < 0 ? "no data" : p + "% women";
+
+  // ------------------------------------------------------------------ helpers
+  const fmt = v => {
+    const a = Math.abs(v), s = v < 0 ? "−" : "";
+    if (a >= 1e6) return s + (a / 1e6).toFixed(a >= 1e7 ? 1 : 2) + "M";
+    if (a >= 1e3) return s + Math.round(a / 1e3) + "k";
+    return s + Math.round(a);
+  };
+  const signed = v => (v > 0 ? "+" : "") + fmt(v);
+  const pct = v => (Math.abs(v) < 10 ? v.toFixed(1) : Math.round(v)) + "%";
+  const regColor = i => `var(--r${i})`;
+  const BIN_EDGES = [-20, -10, -5, -1, 1, 5, 10, 20];      // net balance as % of population
+  const binOf = p => { let b = -4; for (const e of BIN_EDGES) { if (p >= e) b++; } return b; };
+  const tip = document.getElementById("tip");
+  function showTip(html, ev) {
+    tip.innerHTML = html; tip.hidden = false;
+    const pad = 14, r = tip.getBoundingClientRect();
+    let x = ev.clientX + pad, y = ev.clientY + pad;
+    if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - pad;
+    if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - pad;
+    tip.style.left = Math.max(4, x) + "px"; tip.style.top = Math.max(4, y) + "px";
+  }
+  const hideTip = () => { tip.hidden = true; };
+  const sizeOf = el => { const r = el.getBoundingClientRect(); return [Math.max(10, r.width), Math.max(10, r.height)]; };
+  const T = () => d3.transition().duration(S.playing ? 900 : 550).ease(d3.easeCubicInOut);
+  function flipYear(c) {                                  // first interval where net balance changes sign
+    for (let i = 1; i < NY; i++) if (Math.sign(c.net[i]) !== Math.sign(c.net[i - 1]) && c.net[i] !== 0) return i;
+    return -1;
+  }
+  const flipped = (c, y) => c.pop[y] >= 5e5 && Math.sign(c.net[0]) !== Math.sign(c.net[y]) && c.net[0] !== 0 && c.net[y] !== 0;
+
+  // ------------------------------------------------------------------ controls
+  const yearInput = document.getElementById("year");
+  d3.select("#ticks").selectAll("span").data(YEARS).join("span").text(d => "’" + String(d).slice(2));
+  yearInput.addEventListener("input", () => setYear(+yearInput.value));
+  document.getElementById("topn").addEventListener("change", e => { S.topN = +e.target.value; renderMap(true); });
+  const flipBtn = document.getElementById("flip");
+  flipBtn.addEventListener("click", () => {
+    S.flip = !S.flip; flipBtn.classList.toggle("on", S.flip); flipBtn.setAttribute("aria-pressed", S.flip);
+    renderScatter(true); renderMapFills(); renderLegend();
+  });
+  function setLayer(l) {
+    S.layer = l;
+    document.getElementById("lay-size").setAttribute("aria-pressed", l === "size");
+    document.getElementById("lay-women").setAttribute("aria-pressed", l === "women");
+    renderAll(false);
+  }
+  document.getElementById("lay-size").addEventListener("click", () => setLayer("size"));
+  document.getElementById("lay-women").addEventListener("click", () => setLayer("women"));
+  const playBtn = document.getElementById("play");
+  playBtn.addEventListener("click", togglePlay);
+  function togglePlay() {
+    if (S.playing) { clearInterval(S.playing); S.playing = null; setPlayIcon(false); return; }
+    if (S.y === NY - 1) setYear(0);
+    setPlayIcon(true);
+    S.playing = setInterval(() => {
+      if (S.y >= NY - 1) { clearInterval(S.playing); S.playing = null; setPlayIcon(false); return; }
+      setYear(S.y + 1);
+    }, 1500);
+  }
+  function setPlayIcon(p) {
+    document.getElementById("play-icon").innerHTML = p ? '<path d="M2 1h4v12H2zM8 1h4v12H8z"/>' : '<path d="M2 1l11 6-11 6z"/>';
+    playBtn.setAttribute("aria-label", p ? "Pause animation" : "Play animation 1990 to 2024");
+  }
+  function setYear(y) {
+    S.y = y; yearInput.value = y; document.getElementById("year-label").textContent = YEARS[y];
+    renderAll(true);
+  }
+  const dl = d3.select("#country-list").selectAll("option").data([...C.values()].sort((a, b) => d3.ascending(a.name, b.name))).join("option").attr("value", d => d.name);
+  document.getElementById("search").addEventListener("change", e => {
+    const c = [...C.values()].find(c => c.name.toLowerCase() === e.target.value.trim().toLowerCase());
+    if (c) { selectCountry(c.id, true); e.target.value = ""; e.target.blur(); }
+  });
+  document.getElementById("clear").addEventListener("click", clearSel);
+  addEventListener("keydown", e => {
+    if (e.target.tagName === "INPUT" && e.target.type !== "range") return;
+    if (e.key === "Escape") { if (tourI >= 0) endTour(); else clearSel(); }
+    else if (e.key === " " && e.target.tagName !== "BUTTON") { e.preventDefault(); togglePlay(); }
+    else if (e.key === "ArrowRight" && e.target !== yearInput) setYear(Math.min(NY - 1, S.y + 1));
+    else if (e.key === "ArrowLeft" && e.target !== yearInput) setYear(Math.max(0, S.y - 1));
+  });
+  function selectCountry(id, force) {
+    S.country = (S.country === id && !force) ? null : id; S.region = null; S.ribbon = null; renderAll(false);
+  }
+  function selectRegion(i) { S.region = S.region === i && !S.ribbon ? null : i; S.ribbon = null; S.country = null; renderAll(false); }
+  function selectRibbon(o, d) {
+    const same = S.ribbon && S.ribbon[0] === o && S.ribbon[1] === d;
+    S.ribbon = same ? null : [o, d]; S.region = null; S.country = null; renderAll(false);
+  }
+  function clearSel() { S.country = null; S.region = null; S.ribbon = null; renderAll(false); }
+  function selLabel() {
+    if (S.country != null) return C.get(S.country).name;
+    if (S.ribbon) return `${SHORT_REG[S.ribbon[0]]} → ${SHORT_REG[S.ribbon[1]]}`;
+    if (S.region != null) return SHORT_REG[S.region];
+    return null;
+  }
+
+  // ------------------------------------------------------------------ MAP
+  const mapBody = document.getElementById("map-body");
+  const mapSvg = d3.select("#map");
+  const gZoom = mapSvg.append("g");
+  const gSphere = gZoom.append("path").attr("fill", "none");
+  const gLand = gZoom.append("g");
+  const gFlows = gZoom.append("g");
+  const gDots = gZoom.append("g");
+  const features = topojson.feature(world, world.objects.countries).features.filter(f => f.id !== "010");
+  let projection = d3.geoEqualEarth(), geoPath = d3.geoPath(projection), zoomK = 1;
+  const zoom = d3.zoom().scaleExtent([1, 9]).on("zoom", ev => {
+    gZoom.attr("transform", ev.transform); zoomK = ev.transform.k; drawFlows(false);
+  });
+  mapSvg.call(zoom).on("dblclick.zoom", null);
+  document.getElementById("zin").onclick = () => mapSvg.transition().duration(350).call(zoom.scaleBy, 1.6);
+  document.getElementById("zout").onclick = () => mapSvg.transition().duration(350).call(zoom.scaleBy, 1 / 1.6);
+  document.getElementById("zreset").onclick = () => mapSvg.transition().duration(450).call(zoom.transform, d3.zoomIdentity);
+  mapSvg.on("click", ev => { if (ev.target === mapSvg.node() || ev.target === gSphere.node()) clearSel(); });
+
+  function layoutMap() {
+    const [w, h] = sizeOf(mapBody);
+    projection = d3.geoEqualEarth().rotate([-10, 0]).fitExtent([[6, 6], [w - 6, h - 6]], { type: "FeatureCollection", features });
+    geoPath = d3.geoPath(projection);
+    zoom.extent([[0, 0], [w, h]]).translateExtent([[0, 0], [w, h]]);
+    gSphere.attr("d", geoPath({ type: "Sphere" }));
+    gLand.selectAll("path").data(features, d => d.id).join("path")
+      .attr("d", geoPath)
+      .on("mousemove", (ev, f) => { const c = C.get(+f.id); if (!c) return; hoverCountry(c.id); showTip(countryTip(c), ev); })
+      .on("mouseleave", () => { hoverCountry(null); hideTip(); })
+      .on("click", (ev, f) => { ev.stopPropagation(); if (C.has(+f.id)) selectCountry(+f.id); });
+    renderMapFills();
+  }
+  function renderMapFills() {
+    gLand.selectAll("path")
+      .attr("class", f => {
+        const c = C.get(+f.id);
+        if (!c || !c.pop[S.y]) return "country nodata";
+        let k = "country b" + (women() ? 0 : binOf(c.netPct[S.y]));
+        if (S.country === c.id) k += " sel";
+        if (S.hover === c.id) k += " hov";
+        return k;
+      })
+      .attr("opacity", f => {
+        const c = C.get(+f.id); if (!c) return 1;
+        if (S.flip && !flipped(c, S.y)) return 0.25;
+        if (S.region != null && c.reg !== S.region) return 0.35;
+        if (S.ribbon && c.reg !== S.ribbon[0] && c.reg !== S.ribbon[1]) return 0.35;
+        return 1;
+      });
+  }
+  function countryTip(c) {
+    const y = S.y, f = flipYear(c);
+    const fl = f > 0 ? `<div class="k">Net balance changed sign between ${YEARS[f - 1]} and ${YEARS[f]}</div>` : "";
+    return `<b>${c.name}</b> <span class="k">${YEARS[y]}</span><div class="num">Immigrants living here: <b>${fmt(c.imm[y])}</b> <span class="k">(${pct(c.immP[y])} of residents)</span></div>
+      <div class="num">Born here, living abroad: <b>${fmt(c.emi[y])}</b></div>
+      <div class="num">Net balance: <b>${signed(c.net[y])}</b> <span class="k">(${c.netPct[y] > 0 ? "+" : ""}${pct(c.netPct[y])} of population)</span></div>
+      <div class="num">Women: <b>${c.immF[y] < 0 ? "-" : c.immF[y] + "%"}</b> of immigrants, <b>${c.emiF[y] < 0 ? "-" : c.emiF[y] + "%"}</b> of emigrants</div>${fl}`;
+  }
+
+  // corridor selection rules for the current state
+  function activeFlows() {
+    const y = S.y, val = k => k.v[y];
+    let list, mode = "all";
+    if (S.country != null) {
+      mode = "country";
+      const id = S.country;
+      const inn = CORR.filter(k => k.d === id && val(k) > 0).sort((a, b) => val(b) - val(a)).slice(0, 12).map(k => ({ k, dir: "in" }));
+      const out = CORR.filter(k => k.o === id && val(k) > 0).sort((a, b) => val(b) - val(a)).slice(0, 12).map(k => ({ k, dir: "out" }));
+      list = inn.concat(out);
+    } else if (S.ribbon) {
+      mode = "ribbon";
+      const [ro, rd] = S.ribbon;
+      list = CORR.filter(k => C.get(k.o).reg === ro && C.get(k.d).reg === rd && val(k) > 0)
+        .sort((a, b) => val(b) - val(a)).slice(0, S.topN).map(k => ({ k, dir: "all" }));
+    } else if (S.region != null) {
+      mode = "region";
+      const r = S.region;
+      list = CORR.filter(k => (C.get(k.o).reg === r || C.get(k.d).reg === r) && val(k) > 0)
+        .sort((a, b) => val(b) - val(a)).slice(0, S.topN)
+        .map(k => {
+          const oi = C.get(k.o).reg === r, di = C.get(k.d).reg === r;
+          return { k, dir: oi && di ? "all" : di ? "in" : "out" };
+        });
+    } else {
+      list = CORR.filter(k => val(k) > 0).sort((a, b) => val(b) - val(a)).slice(0, S.topN).map(k => ({ k, dir: "all" }));
+    }
+    return { list, mode };
+  }
+  const wScale = d3.scaleLinear().domain([0, FLOW_MAX]).range([0, 18]);
+  function taperPath(k, value) {
+    const a = projection(C.get(k.o).xy), b = projection(C.get(k.d).xy);
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+    // control point bends to the left of travel, so A->B and B->A separate
+    const bend = Math.min(0.3 * L, 120);
+    const cx = (a[0] + b[0]) / 2 + (-dy / L) * bend * 0.6, cy = (a[1] + b[1]) / 2 + (dx / L) * bend * 0.6;
+    const w = Math.max(0.9, wScale(value)) / zoomK;
+    const N = 24, left = [], right = [];
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, mt = 1 - t;
+      const x = mt * mt * a[0] + 2 * mt * t * cx + t * t * b[0];
+      const y = mt * mt * a[1] + 2 * mt * t * cy + t * t * b[1];
+      const tx = 2 * mt * (cx - a[0]) + 2 * t * (b[0] - cx), ty = 2 * mt * (cy - a[1]) + 2 * t * (b[1] - cy);
+      const tl = Math.hypot(tx, ty) || 1, nx = -ty / tl, ny = tx / tl;
+      const half = (w / 2) * (1 - t) + (0.25 / zoomK) * t;   // wide at origin, sharp at destination
+      left.push([x + nx * half, y + ny * half]); right.push([x - nx * half, y - ny * half]);
+    }
+    return "M" + left.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join("L") + "L" + right.reverse().map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join("L") + "Z";
+  }
+  let FL = { list: [], mode: "all" };
+  function renderMap(animate) { FL = activeFlows(); drawFlows(animate); renderMapFills(); renderLegend(); updateMapSub(); }
+  function flowColor(d) {
+    if (women()) return wCol(d.k.f[S.y]);
+    return d.dir === "in" ? "var(--in)" : d.dir === "out" ? "var(--out)" : "var(--flow)";
+  }
+  function drawFlows(animate) {
+    const y = S.y;
+    const items = FL.list.slice().sort((a, b) => b.k.v[y] - a.k.v[y]);   // big ones underneath
+    const sel = gFlows.selectAll("path.flow").data(items, d => d.k.o + "-" + d.k.d + "-" + d.dir);
+    const ent = sel.enter().append("path").attr("class", "flow").attr("opacity", 0)
+      .on("mousemove", (ev, d) => { showTip(flowTip(d.k), ev); d3.select(ev.currentTarget).attr("opacity", 1); })
+      .on("mouseleave", (ev) => { hideTip(); d3.select(ev.currentTarget).attr("opacity", flowOpacity()); })
+      .on("click", (ev, d) => { ev.stopPropagation(); selectCountry(S.country === d.k.d ? d.k.o : d.k.d, true); });
+    const all = ent.merge(sel).order();
+    if (animate) {
+      all.transition(T()).attr("d", d => taperPath(d.k, d.k.v[y])).attr("opacity", flowOpacity()).attr("fill", flowColor);
+      sel.exit().transition(T()).attr("opacity", 0).remove();
+    } else {
+      all.attr("d", d => taperPath(d.k, d.k.v[y])).attr("opacity", flowOpacity()).attr("fill", flowColor);
+      sel.exit().remove();
+    }
+    // labels: origin/destination dots for the selected country's partners
+    const pts = S.country != null ? [S.country] : [];
+    gDots.selectAll("circle").data(pts).join("circle")
+      .attr("r", 3.2 / zoomK).attr("stroke-width", 1.2 / zoomK)
+      .attr("fill", "var(--panel)").attr("stroke", "var(--ink)")
+      .attr("cx", id => projection(C.get(id).xy)[0]).attr("cy", id => projection(C.get(id).xy)[1]);
+  }
+  const flowOpacity = () => women() ? 0.86 : FL.mode === "all" ? 0.62 : 0.78;
+  function flowTip(k) {
+    const o = C.get(k.o), d = C.get(k.d), y = S.y;
+    const ch = k.v[y] - k.v[0];
+    return `<b>${o.name} → ${d.name}</b><div class="num">Born in ${o.name}, living in ${d.name} (${YEARS[y]}): <b>${fmt(k.v[y])}</b></div>
+      <div class="num">Women: <b>${k.f[y] < 0 ? "-" : k.f[y] + "%"}</b> <span class="k">(1990: ${k.f[0] < 0 ? "-" : k.f[0] + "%"})</span></div>
+      <div class="num k">1990: ${fmt(k.v[0])} · change since 1990: ${signed(ch)}</div>`;
+  }
+  function updateMapSub() {
+    const n = FL.list.length, sub = document.getElementById("map-sub");
+    if (women()) {
+      const what = FL.mode === "country" ? `Top origins and destinations for ${C.get(S.country).name}` : FL.mode === "region" ? `Top ${n} corridors touching ${REG[S.region].name}` : FL.mode === "ribbon" ? `Top ${n} corridors from ${REG[S.ribbon[0]].name} to ${REG[S.ribbon[1]].name}` : `Top ${n} corridors`;
+      sub.textContent = `${what}, ${YEARS[S.y]}, coloured by the share of women. Lines taper towards where people live now.`;
+    }
+    else if (FL.mode === "country") sub.textContent = `Top origins (blue, arriving) and destinations (red, leaving) for ${C.get(S.country).name}, ${YEARS[S.y]}.`;
+    else if (FL.mode === "region") sub.textContent = `Top ${n} corridors touching ${REG[S.region].name}: blue arrive from outside, red leave, dark stay within the region.`;
+    else if (FL.mode === "ribbon") sub.textContent = `Top ${n} corridors from ${REG[S.ribbon[0]].name} to ${REG[S.ribbon[1]].name}, ${YEARS[S.y]}.`;
+    else sub.textContent = `Top ${n} country-to-country corridors in ${YEARS[S.y]}, tapering from origin to destination. Fill shows each country's net balance.`;
+  }
+  function renderLegend() {
+    const cls = [-4, -3, -2, -1, 0, 1, 2, 3, 4];
+    const vals = [10e6, 5e6, 1e6];
+    const fk = vals.map(v => {
+      const w = Math.max(0.9, wScale(v));
+      return `<div style="text-align:center"><svg width="46" height="${Math.ceil(w) + 2}"><path d="M0,${1 + w / 2 - w / 2}L46,${1 + w / 2 - 0.15}L46,${1 + w / 2 + 0.15}L0,${1 + w}Z" fill="var(--flow)" opacity=".7"/></svg><div>${fmt(v)}</div></div>`;
+    }).join("");
+    if (women()) {
+      const wl = ["<30", "30-45", "45-55", "55-70", ">70"];
+      document.getElementById("legend").innerHTML =
+        `<div><div class="ttl">Share of women in the corridor (%)</div>
+           <div class="wbins">${[-2, -1, 0, 1, 2].map(b => `<span style="background:var(--w${b})"></span>`).join("")}</div>
+           <div class="wlab">${wl.map(t => `<span>${t}</span>`).join("")}</div>
+           <div class="ends" style="width:170px"><span>← mostly men</span><span>mostly women →</span></div></div>
+         <div><div class="ttl">Corridor size (people)</div><div class="flowkey">${fk}</div></div>`;
+      return;
+    }
+    const dir = FL.mode === "country" || FL.mode === "region"
+      ? `<div><div class="ttl">Direction</div><div class="dirkey"><span><i style="background:var(--in)"></i>arriving</span><span><i style="background:var(--out)"></i>leaving</span></div></div>` : "";
+    document.getElementById("legend").innerHTML =
+      `<div><div class="ttl">Net balance, % of population${S.flip ? " (faded: did not flip)" : ""}</div>
+         <div class="bins">${cls.map(b => `<span style="background:var(--d${b})"></span>`).join("")}</div>
+         <div class="binlab"><span></span>${BIN_EDGES.map(e => `<span>${e > 0 ? "+" : ""}${e}</span>`).join("")}<span></span></div>
+         <div class="ends"><span>← more emigrants</span><span>more immigrants →</span></div></div>
+       <div><div class="ttl">Corridor size (people)</div><div class="flowkey">${fk}</div></div>${dir}`;
+  }
+
+  // ------------------------------------------------------------------ CHORD
+  const chordBody = document.querySelector("#chord-panel .panel-body");
+  const chordSvg = d3.select("#chord");
+  const gC = chordSvg.append("g");
+  const gRib = gC.append("g"), gArc = gC.append("g"), gLab = gC.append("g");
+  let chordR = 100, prevChord = new Map();
+  const chordLayout = d3.chordDirected().padAngle(0.035).sortSubgroups(d3.descending).sortChords(d3.descending);
+  function renderChord(animate) {
+    const [w, h] = sizeOf(chordBody);
+    chordR = Math.max(40, Math.min(w * 0.5 - 152, h * 0.5 - 24));
+    gC.attr("transform", `translate(${w / 2},${h / 2 + 4})`);
+    const m = D.regionMatrix[S.y];
+    const chords = chordLayout(m);
+    const arc = d3.arc().innerRadius(chordR).outerRadius(chordR + 11);
+    const ribbon = d3.ribbonArrow().radius(chordR - 1).padAngle(0.004).headRadius(Math.max(6, chordR * 0.07));
+    const outTot = m.map(r => d3.sum(r)), inTot = REG.map((_, j) => d3.sum(m, r => r[j]));
+    const active = (s, t) => {
+      if (S.ribbon) return s === S.ribbon[0] && t === S.ribbon[1];
+      if (S.region != null) return s === S.region || t === S.region;
+      if (S.country != null) { const r = C.get(S.country).reg; return s === r || t === r; }
+      return true;
+    };
+    const key = d => d.source.index + "-" + d.target.index;
+    const ribs = gRib.selectAll("path").data(chords, key);
+    const ribsAll = ribs.enter().append("path").attr("opacity", 0)
+      .on("mousemove", (ev, d) => showTip(ribbonTip(d.source.index, d.target.index), ev))
+      .on("mouseleave", hideTip)
+      .on("click", (ev, d) => { ev.stopPropagation(); selectRibbon(d.source.index, d.target.index); })
+      .merge(ribs).style("cursor", "pointer")
+      .attr("stroke", "var(--panel)").attr("stroke-width", 0.6);
+    const mF = D.regionMatrixF[S.y];
+    const ribFill = d => women() ? wCol(wPct(mF[d.source.index][d.target.index], m[d.source.index][d.target.index])) : regColor(d.source.index);
+    ribsAll.attr("fill", ribFill);
+    document.getElementById("chord-sub").textContent = women()
+      ? "Ribbons run from region of birth to region of residence, coloured by the share of women. Arcs keep their region colour."
+      : "Ribbons run from region of birth to region of residence. Click an arc or ribbon.";
+    const op = d => active(d.source.index, d.target.index) ? 0.78 : 0.07;
+    const prev = prevChord;
+    const tweenRib = d => {
+      const p = prev.get(key(d));
+      const from = p ? p : { source: { startAngle: d.source.startAngle, endAngle: d.source.startAngle }, target: { startAngle: d.target.startAngle, endAngle: d.target.startAngle } };
+      const i = d3.interpolate(from, { source: { startAngle: d.source.startAngle, endAngle: d.source.endAngle }, target: { startAngle: d.target.startAngle, endAngle: d.target.endAngle } });
+      return t => ribbon(i(t));
+    };
+    if (animate) {
+      ribsAll.transition(T()).attrTween("d", tweenRib).attr("opacity", op);
+      ribs.exit().transition(T()).attr("opacity", 0).remove();
+    } else { ribsAll.attr("d", ribbon).attr("opacity", op); ribs.exit().remove(); }
+    const next = new Map();
+    for (const d of chords) next.set(key(d), { source: { startAngle: d.source.startAngle, endAngle: d.source.endAngle }, target: { startAngle: d.target.startAngle, endAngle: d.target.endAngle } });
+    // groups
+    const groups = chords.groups;
+    const prevG = prevChord.groups || [];
+    prevChord = next; prevChord.groups = groups.map(g => ({ startAngle: g.startAngle, endAngle: g.endAngle }));
+    const garcs = gArc.selectAll("path").data(groups, d => d.index).join("path")
+      .attr("fill", d => regColor(d.index)).style("cursor", "pointer")
+      .attr("stroke", d => (S.region === d.index ? "var(--ink)" : "none")).attr("stroke-width", 1.5)
+      .on("mousemove", (ev, d) => showTip(regionTip(d.index), ev)).on("mouseleave", hideTip)
+      .on("click", (ev, d) => { ev.stopPropagation(); selectRegion(d.index); })
+      .attr("opacity", d => {
+        if (S.ribbon) return d.index === S.ribbon[0] || d.index === S.ribbon[1] ? 1 : 0.3;
+        if (S.region != null) return d.index === S.region ? 1 : 0.55;
+        return 1;
+      });
+    if (animate) garcs.transition(T()).attrTween("d", d => {
+      const p = prevG[d.index] || d; const i = d3.interpolate({ startAngle: p.startAngle, endAngle: p.endAngle }, { startAngle: d.startAngle, endAngle: d.endAngle });
+      return t => arc(i(t));
+    });
+    else garcs.attr("d", arc);
+    // labels: name + "born here, living elsewhere" total, placed outside the arc
+    const lab = gLab.selectAll("g.lab").data(groups, d => d.index).join(enter => {
+      const g = enter.append("g").attr("class", "lab");
+      g.append("text").attr("class", "n").style("font-size", "11px").style("font-weight", 600).style("fill", "var(--ink)");
+      g.append("text").attr("class", "v").attr("dy", "1.2em").style("font-size", "10px").style("font-variant-numeric", "tabular-nums");
+      return g;
+    });
+    // place labels in a column on each side, pushed apart so they never overlap, with leader lines
+    const pos = groups.map(d => {
+      const a = (d.startAngle + d.endAngle) / 2;
+      return { i: d.index, a, right: Math.sin(a) >= 0, ay: -Math.cos(a) * (chordR + 14), ax: Math.sin(a) * (chordR + 14), y: -Math.cos(a) * (chordR + 22) };
+    });
+    const gap = 27, lim = h / 2 - 16;
+    for (const side of [true, false]) {
+      const s = pos.filter(p => p.right === side).sort((p, q) => p.y - q.y);
+      for (let k = 1; k < s.length; k++) if (s[k].y - s[k - 1].y < gap) s[k].y = s[k - 1].y + gap;
+      if (s.length && s[s.length - 1].y > lim - 12) { const shift = s[s.length - 1].y - (lim - 12); s.forEach(p => p.y -= shift); }
+      for (let k = s.length - 2; k >= 0; k--) if (s[k + 1].y - s[k].y < gap) s[k].y = s[k + 1].y - gap;
+      s.forEach(p => { p.y = Math.max(-lim, p.y); });
+      for (let k = 1; k < s.length; k++) if (s[k].y - s[k - 1].y < gap) s[k].y = s[k - 1].y + gap;
+    }
+    const colX = chordR + 30;
+    gLab.selectAll("path.lead").data(pos, p => p.i).join("path").attr("class", "lead")
+      .attr("fill", "none").attr("stroke", "var(--ink-3)").attr("stroke-width", 0.7)
+      .attr("d", p => { const lx = (p.right ? 1 : -1) * colX; return `M${p.ax},${p.ay}L${lx - (p.right ? 6 : -6)},${p.y - 4}L${lx - (p.right ? 2 : -2)},${p.y - 4}`; });
+    lab.each(function (d) {
+      const p = pos.find(q => q.i === d.index);
+      const g = d3.select(this);
+      const tr = `translate(${(p.right ? 1 : -1) * colX},${p.y - 4})`;
+      (animate ? g.transition(T()) : g).attr("transform", tr);
+      g.selectAll("text").attr("text-anchor", p.right ? "start" : "end").attr("y", -2);
+      g.select(".n").text(SHORT_REG[d.index]);
+      g.select(".v").text(`${fmt(outTot[d.index])} out · ${fmt(inTot[d.index])} in`);
+    });
+  }
+  function ribbonTip(s, t) {
+    const v = D.regionMatrix[S.y][s][t], v0 = D.regionMatrix[0][s][t];
+    const share = 100 * v / d3.sum(D.regionMatrix[S.y].flat());
+    const what = s === t ? `Migrants moving within ${REG[s].name}` : `Born in ${REG[s].name}, living in ${REG[t].name}`;
+    const wf = wPct(D.regionMatrixF[S.y][s][t], v);
+    return `<b>${REG[s].name} → ${REG[t].name}</b><div class="num">${what}: <b>${fmt(v)}</b> <span class="k">(${pct(share)} of mapped migrants)</span></div><div class="num">Women: <b>${wf < 0 ? "-" : wf + "%"}</b></div><div class="num k">1990: ${fmt(v0)} · change ${signed(v - v0)}</div><div class="k">Click to map these corridors</div>`;
+  }
+  function regionTip(i) {
+    const m = D.regionMatrix[S.y];
+    const out = d3.sum(m[i]), inn = d3.sum(m, r => r[i]), within = m[i][i];
+    return `<b>${REG[i].name}</b> <span class="k">${YEARS[S.y]}</span><div class="num">Born here, living anywhere abroad: <b>${fmt(out)}</b></div><div class="num">Living here, born abroad: <b>${fmt(inn)}</b></div><div class="num k">Moved within the region: ${fmt(within)} (${pct(100 * within / out)} of its emigrants)</div><div class="k">Click to focus this region</div>`;
+  }
+
+  // ------------------------------------------------------------------ SCATTER
+  const scBody = document.querySelector("#scatter-panel .panel-body");
+  const scSvg = d3.select("#scatter");
+  const gScAx = scSvg.append("g"), gScBg = scSvg.append("g"), gTrail = scSvg.append("g"), gPts = scSvg.append("g"), gScLab = scSvg.append("g");
+  const SC = [...C.values()].filter(c => d3.max(c.pop) >= 5e5);
+  const clampP = v => Math.max(0.05, Math.min(150, v));
+  let sx, sy;
+  const rScale = d3.scaleSqrt().domain([0, d3.max(SC, c => d3.max(c.pop))]).range([0, 17]);
+  function renderScatter(animate) {
+    const [w, h] = sizeOf(scBody);
+    const M = { l: 46, r: 14, t: 10, b: 34 };
+    sx = d3.scaleLog().domain([0.05, 150]).range([M.l, w - M.r]).clamp(true);
+    sy = d3.scaleLog().domain([0.05, 150]).range([h - M.b, M.t]).clamp(true);
+    const ticks = [0.1, 1, 10, 100];
+    const tf = v => v < 1 ? v + "%" : v + "%";
+    gScAx.selectAll("*").remove();
+    gScAx.append("g").attr("class", "axis").attr("transform", `translate(0,${h - M.b})`).call(d3.axisBottom(sx).tickValues(ticks).tickFormat(tf).tickSizeOuter(0));
+    gScAx.append("g").attr("class", "axis").attr("transform", `translate(${M.l},0)`).call(d3.axisLeft(sy).tickValues(ticks).tickFormat(tf).tickSizeOuter(0));
+    gScAx.selectAll(".gx").data(ticks).join("line").attr("class", "gridline").attr("x1", d => sx(d)).attr("x2", d => sx(d)).attr("y1", M.t).attr("y2", h - M.b);
+    gScAx.selectAll(".gy").data(ticks).join("line").attr("class", "gridline").attr("y1", d => sy(d)).attr("y2", d => sy(d)).attr("x1", M.l).attr("x2", w - M.r);
+    gScAx.append("text").attr("x", (M.l + w - M.r) / 2).attr("y", h - 4).attr("text-anchor", "middle").style("font-size", "10.5px").text("Born here, living abroad, per 100 residents (log)");
+    gScAx.append("text").attr("transform", `translate(11,${(M.t + h - M.b) / 2}) rotate(-90)`).attr("text-anchor", "middle").style("font-size", "10.5px").text("Immigrants per 100 residents (log)");
+    // diagonal = equal numbers in and out
+    gScBg.selectAll("*").remove();
+    const lo = 0.05, hi = 150;
+    gScBg.append("path").attr("d", `M${sx(lo)},${sy(lo)}L${sx(hi)},${sy(hi)}L${sx(lo)},${sy(hi)}Z`).attr("fill", "var(--in)").attr("opacity", 0.05);
+    gScBg.append("path").attr("d", `M${sx(lo)},${sy(lo)}L${sx(hi)},${sy(hi)}L${sx(hi)},${sy(lo)}Z`).attr("fill", "var(--out)").attr("opacity", 0.05);
+    gScBg.append("line").attr("x1", sx(lo)).attr("y1", sy(lo)).attr("x2", sx(hi)).attr("y2", sy(hi)).attr("stroke", "var(--ink-3)").attr("stroke-dasharray", "4 3");
+    gScBg.append("text").attr("x", sx(0.12)).attr("y", sy(60)).style("font-size", "11px").style("font-weight", 600).style("fill", "var(--in)").text("Net receivers");
+    gScBg.append("text").attr("x", sx(110)).attr("y", sy(0.09)).attr("text-anchor", "end").style("font-size", "11px").style("font-weight", 600).style("fill", "var(--out)").text("Net senders");
+    const ang = Math.atan2(sy(hi) - sy(lo), sx(hi) - sx(lo)) * 180 / Math.PI;
+    gScBg.append("text").attr("transform", `translate(${sx(0.3)},${sy(0.3) - 5}) rotate(${ang})`).style("font-size", "9.5px").style("fill", "var(--ink-3)").text("equal numbers in and out");
+
+    const y = S.y, selReg = S.region ?? (S.ribbon ? null : null);
+    const nFlip = SC.filter(c => flipped(c, y)).length;
+    document.getElementById("scatter-sub").textContent = S.flip
+      ? `${nFlip} countries (population 500k+) are on the other side of the line in ${YEARS[y]} than in 1990.`
+      : "Each circle is a country (population 500k+), sized by population. Above the line: more immigrants than emigrants.";
+    const data = SC.filter(c => c.pop[y] > 0).sort((a, b) => b.pop[y] - a.pop[y]);
+    const pts = gPts.selectAll("circle").data(data, d => d.id);
+    const allP = pts.enter().append("circle")
+      .attr("cx", d => sx(clampP(d.emiP[y]))).attr("cy", d => sy(clampP(d.immP[y]))).attr("r", 0)
+      .style("cursor", "pointer")
+      .on("mousemove", (ev, d) => { hoverCountry(d.id); showTip(countryTip(d), ev); })
+      .on("mouseleave", () => { hoverCountry(null); hideTip(); })
+      .on("click", (ev, d) => selectCountry(d.id))
+      .merge(pts)
+      .attr("fill", d => regColor(d.reg))
+      .attr("stroke", d => (S.country === d.id || S.hover === d.id || (S.flip && flipped(d, y))) ? "var(--ink)" : "var(--panel)")
+      .attr("stroke-width", d => (S.country === d.id || S.hover === d.id) ? 2 : (S.flip && flipped(d, y)) ? 1.3 : 0.8);
+    const opa = d => {
+      if (S.country != null) return d.id === S.country ? 1 : 0.18;
+      if (S.flip) return flipped(d, y) ? 0.95 : 0.12;
+      if (S.region != null) return d.reg === S.region ? 0.9 : 0.12;
+      if (S.ribbon) return d.reg === S.ribbon[0] || d.reg === S.ribbon[1] ? 0.9 : 0.12;
+      return 0.78;
+    };
+    const set = s => s.attr("cx", d => sx(clampP(d.emiP[y]))).attr("cy", d => sy(clampP(d.immP[y]))).attr("r", d => Math.max(2.2, rScale(d.pop[y]))).attr("opacity", opa);
+    if (animate) set(allP.transition(T())); else set(allP);
+    pts.exit().remove();
+    allP.filter(d => d.id === S.country || d.id === S.hover).raise();
+
+    // trail for the selected country: its path 1990 -> current year
+    const tc = S.country != null && C.get(S.country).pop[0] ? C.get(S.country) : null;
+    const trail = tc ? d3.range(0, y + 1).map(i => [sx(clampP(tc.emiP[i])), sy(clampP(tc.immP[i])), i]) : [];
+    gTrail.selectAll("path").data(tc ? [trail] : []).join("path")
+      .attr("fill", "none").attr("stroke", "var(--ink)").attr("stroke-width", 1.4).attr("opacity", 0.8)
+      .attr("d", d => d3.line().curve(d3.curveCatmullRom.alpha(0.5))(d.map(p => [p[0], p[1]])));
+    gTrail.selectAll("circle").data(trail).join("circle").attr("r", 2.4).attr("fill", "var(--ink)").attr("cx", d => d[0]).attr("cy", d => d[1]);
+    const labs = [];
+    if (tc && trail.length) {
+      labs.push({ x: trail[0][0], y: trail[0][1], t: "1990", c: "var(--ink-3)" });
+      const last = trail[trail.length - 1];
+      labs.push({ x: last[0], y: last[1], t: `${tc.name} ${YEARS[y]}`, c: "var(--ink)", b: true });
+    } else if (S.hover != null && C.get(S.hover).pop[y] && SC.includes(C.get(S.hover))) {
+      const c = C.get(S.hover); labs.push({ x: sx(clampP(c.emiP[y])), y: sy(clampP(c.immP[y])), t: c.name, c: "var(--ink)", b: true });
+    } else if (S.country == null && !S.flip && S.region == null && !S.ribbon) {
+      // a few direct labels for orientation: largest receivers & senders
+      for (const nm of [840, 784, 356, 156, 372, 760, 826, 643]) {
+        const c = C.get(nm); if (c && c.pop[y]) labs.push({ x: sx(clampP(c.emiP[y])), y: sy(clampP(c.immP[y])), t: shortName(c.name), c: "var(--ink-2)" });
+      }
+    } else if (S.flip) {
+      const top = SC.filter(c => flipped(c, y)).sort((a, b) => Math.abs(b.net[y] - b.net[0]) - Math.abs(a.net[y] - a.net[0])).slice(0, 7);
+      for (const c of top) labs.push({ x: sx(clampP(c.emiP[y])), y: sy(clampP(c.immP[y])), t: shortName(c.name), c: "var(--ink-2)" });
+    }
+    const placed = [];
+    const fits = d => { const wd = d.t.length * 6.2, x0 = d.x > w - 120 ? d.x - 7 - wd : d.x + 7, b = [x0, d.y - 8, x0 + wd, d.y + 5];
+      if (placed.some(p => b[0] < p[2] && b[2] > p[0] && b[1] < p[3] && b[3] > p[1])) return false; placed.push(b); return true; };
+    const labsFit = labs.filter(fits);
+    gScLab.selectAll("text").data(labsFit).join("text")
+      .attr("x", d => d.x + 7).attr("y", d => d.y + 3.5)
+      .attr("text-anchor", d => d.x + 9 + d.t.length * 6.4 > w - 6 ? "end" : "start")
+      .attr("dx", d => d.x + 9 + d.t.length * 6.4 > w - 6 ? -14 : 0)
+      .style("font-size", "10.5px").style("font-weight", d => d.b ? 600 : 500).style("fill", d => d.c)
+      .style("paint-order", "stroke").style("stroke", "var(--panel)").style("stroke-width", 3).style("stroke-linejoin", "round")
+      .text(d => d.t);
+  }
+  const shortName = n => ({ "United States of America": "USA", "United Arab Emirates": "UAE", "Syrian Arab Republic": "Syria", "Russian Federation": "Russia", "United Kingdom": "UK", "Venezuela (Bolivarian Republic of)": "Venezuela", "Iran (Islamic Republic of)": "Iran" }[n] || n);
+
+  // ------------------------------------------------------------------ PROFILE (mirror bars + partner lists)
+  const prBody = document.querySelector("#profile-panel .panel-body");
+  const prSvg = d3.select("#profile");
+  function profileData() {
+    const y = S.y;
+    const sum = (arr, f) => YEARS.map((_, i) => d3.sum(arr, a => f(a, i)));
+    if (S.country != null) {
+      const c = C.get(S.country), f = flipYear(c);
+      const ins = CORR.filter(k => k.d === c.id).sort((a, b) => b.v[y] - a.v[y]).slice(0, 5).map(k => ({ name: C.get(k.o).name, v: k.v[y], v0: k.v[0], id: k.o, w: k.f[y] }));
+      const outs = CORR.filter(k => k.o === c.id).sort((a, b) => b.v[y] - a.v[y]).slice(0, 5).map(k => ({ name: C.get(k.d).name, v: k.v[y], v0: k.v[0], id: k.d, w: k.f[y] }));
+      let sub = `${YEARS[y]}: ${fmt(c.imm[y])} immigrants (${pct(c.immP[y])} of residents), ${fmt(c.emi[y])} living abroad, net ${signed(c.net[y])}.`;
+      if (f > 0) sub += ` Became a net ${c.net[f] > 0 ? "receiver" : "sender"} between ${YEARS[f - 1]} and ${YEARS[f]}.`;
+      if (women() && c.immF[y] >= 0) sub += ` Women: ${c.immF[y]}% of immigrants, ${c.emiF[y] < 0 ? "-" : c.emiF[y] + "%"} of emigrants.`;
+      return { title: c.name, sub, up: c.imm, down: c.emi, upLab: "Immigrants", downLab: "Emigrants", net: true,
+        A: { t: "Immigrants by country of birth", items: ins, col: "var(--in)" }, B: { t: "Emigrants by country of residence", items: outs, col: "var(--out)" } };
+    }
+    if (S.ribbon) {
+      const [a, b] = S.ribbon, ab = YEARS.map((_, i) => D.regionMatrix[i][a][b]), ba = YEARS.map((_, i) => D.regionMatrix[i][b][a]);
+      const top = (ro, rd) => CORR.filter(k => C.get(k.o).reg === ro && C.get(k.d).reg === rd).sort((p, q) => q.v[y] - p.v[y]).slice(0, 5)
+        .map(k => ({ name: `${shortName(C.get(k.o).name)} → ${shortName(C.get(k.d).name)}`, v: k.v[y], v0: k.v[0], id: a === b ? k.d : (ro === a ? k.d : k.o), w: k.f[y] }));
+      if (a === b) return { title: `Within ${REG[a].name}`, sub: `${YEARS[y]}: ${fmt(ab[y])} people live in a different ${REG[a].name} country from the one they were born in.`, up: ab, down: null, upLab: "Migrants within the region", net: false,
+        A: { t: "Largest corridors", items: top(a, a), col: "var(--flow)" }, B: null };
+      return { title: `${REG[a].name} ⇄ ${REG[b].name}`, sub: `${YEARS[y]}: ${fmt(ab[y])} born in ${REG[a].name} live in ${REG[b].name}; ${fmt(ba[y])} the other way.`, up: ab, down: ba, upLab: `${REG[a].name} → ${REG[b].name}`, downLab: `${REG[b].name} → ${REG[a].name}`, net: false,
+        A: { t: `Largest corridors ${REG[a].name} → ${REG[b].name}`, items: top(a, b), col: "var(--in)" }, B: { t: `Largest corridors back`, items: top(b, a), col: "var(--out)" } };
+    }
+    if (S.region != null) {
+      const r = S.region, cs = [...C.values()].filter(c => c.reg === r);
+      const imm = sum(cs, (c, i) => c.imm[i]), emi = sum(cs, (c, i) => c.emi[i]);
+      const ins = CORR.filter(k => C.get(k.d).reg === r && C.get(k.o).reg !== r).sort((a, b) => b.v[y] - a.v[y]).slice(0, 5).map(k => ({ name: `${shortName(C.get(k.o).name)} → ${shortName(C.get(k.d).name)}`, v: k.v[y], v0: k.v[0], id: k.d, w: k.f[y] }));
+      const outs = CORR.filter(k => C.get(k.o).reg === r && C.get(k.d).reg !== r).sort((a, b) => b.v[y] - a.v[y]).slice(0, 5).map(k => ({ name: `${shortName(C.get(k.o).name)} → ${shortName(C.get(k.d).name)}`, v: k.v[y], v0: k.v[0], id: k.o, w: k.f[y] }));
+      return { title: REG[r].name, sub: `${YEARS[y]}: ${fmt(imm[y])} immigrants live here, ${fmt(emi[y])} people born here live elsewhere (net ${signed(imm[y] - emi[y])}).`, up: imm, down: emi, upLab: "Immigrants", downLab: "Emigrants", net: true,
+        A: { t: "In from other regions", items: ins, col: "var(--in)" }, B: { t: "Out to other regions", items: outs, col: "var(--out)" } };
+    }
+    const tot = D.worldTotal;
+    const wWorld = wPct(d3.sum(D.countries, c => c.immF[y] >= 0 ? c.immF[y] * c.imm[y] / 100 : 0), d3.sum(D.countries, c => c.immF[y] >= 0 ? c.imm[y] : 0));
+    const big = CORR.slice().sort((a, b) => b.v[y] - a.v[y]).slice(0, 5).map(k => ({ name: `${shortName(C.get(k.o).name)} → ${shortName(C.get(k.d).name)}`, v: k.v[y], v0: k.v[0], id: k.d, w: k.f[y] }));
+    const grow = CORR.slice().sort((a, b) => (b.v[y] - b.v[0]) - (a.v[y] - a.v[0])).slice(0, 5).map(k => ({ name: `${shortName(C.get(k.o).name)} → ${shortName(C.get(k.d).name)}`, v: k.v[y], v0: k.v[0], id: k.d, growth: true, w: k.f[y] }));
+    return { title: "World", sub: `${YEARS[y]}: ${fmt(tot[y])} international migrants${y > 0 ? `, ${signed(tot[y] - tot[0])} since 1990` : ""}. ${women() ? ` Women are about ${wWorld}% of them.` : " Click a country, region or ribbon for its own profile."}`, up: tot, down: null, upLab: "International migrants", net: false,
+      A: { t: "Largest corridors", items: big, col: "var(--flow)" }, B: y > 0 ? { t: "Most people added since 1990", items: grow, col: "var(--in)" } : null };
+  }
+  function renderProfile(animate) {
+    let [w, h] = sizeOf(prBody);
+    const P = profileData(), y = S.y;
+    document.getElementById("profile-title").textContent = P.title;
+    document.getElementById("profile-sub").textContent = P.sub;
+    prSvg.selectAll("*").remove();
+    const stack = w < 560;
+    const chartW = stack ? w : Math.min(w * 0.46, 460);
+    const fullH = h; if (stack) h = Math.round(fullH * 0.5);
+    const M = { l: 48, t: 16, b: 18 };
+    const x = d3.scaleLinear().domain([1988, 2026]).range([M.l, chartW - 8]);
+    const mx = d3.max([...P.up, ...(P.down || [0])]) || 1;
+    const hasDown = !!P.down;
+    const mid = hasDown ? M.t + (h - M.t - M.b) / 2 : h - M.b;
+    const yU = d3.scaleLinear().domain([0, mx]).range([mid, M.t]).nice();
+    const yD = d3.scaleLinear().domain([0, mx]).range([mid, mid + (mid - M.t)]);
+    const g = prSvg.append("g");
+    const tks = yU.ticks(3).filter(t => t > 0);
+    g.selectAll(".gl").data(hasDown ? tks.concat(tks.map(t => -t)) : tks).join("line").attr("class", "gridline")
+      .attr("x1", M.l).attr("x2", chartW - 8).attr("y1", t => t > 0 ? yU(t) : yD(-t)).attr("y2", t => t > 0 ? yU(t) : yD(-t));
+    g.selectAll(".tl").data(hasDown ? tks.concat(tks.map(t => -t)) : tks).join("text").attr("class", "axis")
+      .attr("x", M.l - 6).attr("y", t => (t > 0 ? yU(t) : yD(-t)) + 3).attr("text-anchor", "end").style("font-size", "10px").style("fill", "var(--ink-3)").text(t => fmt(Math.abs(t)));
+    g.append("line").attr("x1", M.l).attr("x2", chartW - 8).attr("y1", mid).attr("y2", mid).attr("stroke", "var(--ink-3)");
+    const bw = Math.max(6, Math.min(22, (chartW - M.l) / NY * 0.55));
+    const upCol = hasDown ? (P.downLab ? "var(--in)" : "var(--flow)") : "var(--flow)";
+    const r = 3;
+    const barUp = (yr, v) => { const x0 = x(yr) - bw / 2, top = yU(v), hgt = mid - top; if (hgt < 0.5) return ""; const rr = Math.min(r, hgt); return `M${x0},${mid}V${top + rr}Q${x0},${top} ${x0 + rr},${top}H${x0 + bw - rr}Q${x0 + bw},${top} ${x0 + bw},${top + rr}V${mid}Z`; };
+    const barDn = (yr, v) => { const x0 = x(yr) - bw / 2, bot = yD(v), hgt = bot - mid; if (hgt < 0.5) return ""; const rr = Math.min(r, hgt); return `M${x0},${mid}V${bot - rr}Q${x0},${bot} ${x0 + rr},${bot}H${x0 + bw - rr}Q${x0 + bw},${bot} ${x0 + bw},${bot - rr}V${mid}Z`; };
+    g.selectAll(".bu").data(YEARS).join("path").attr("d", (yr, i) => barUp(yr, P.up[i])).attr("fill", hasDown ? "var(--in)" : "var(--flow)").attr("opacity", (yr, i) => i === y ? 1 : (i < y ? 0.55 : 0.22));
+    if (hasDown) g.selectAll(".bd").data(YEARS).join("path").attr("d", (yr, i) => barDn(yr, P.down[i])).attr("fill", "var(--out)").attr("opacity", (yr, i) => i === y ? 1 : (i < y ? 0.55 : 0.22));
+    if (P.net) {
+      const pts = YEARS.map((yr, i) => [x(yr), (P.up[i] - P.down[i]) >= 0 ? yU(P.up[i] - P.down[i]) : yD(P.down[i] - P.up[i]), i]);
+      g.append("path").attr("d", d3.line()(pts.map(p => [p[0], p[1]]))).attr("fill", "none").attr("stroke", "var(--ink)").attr("stroke-width", 1.6);
+      g.selectAll(".nd").data(pts).join("circle").attr("cx", p => p[0]).attr("cy", p => p[1]).attr("r", p => p[2] === y ? 3.6 : 2.4).attr("fill", "var(--ink)").attr("stroke", "var(--panel)").attr("stroke-width", 1);
+    }
+    g.selectAll(".yl").data(YEARS).join("text").attr("x", yr => x(yr)).attr("y", h - 4).attr("text-anchor", "middle")
+      .style("font-size", "10px").style("font-variant-numeric", "tabular-nums").style("fill", (yr, i) => i === y ? "var(--ink)" : "var(--ink-3)").style("font-weight", (yr, i) => i === y ? 600 : 400).text(yr => stack ? "’" + String(yr).slice(2) : yr);
+    // series key, top-left of chart
+    const key = [[hasDown ? "var(--in)" : "var(--flow)", P.upLab]];
+    if (hasDown) key.push(["var(--out)", P.downLab]);
+    if (P.net) key.push(["var(--ink)", "Net"]);
+    const kg = g.append("g").attr("transform", `translate(${M.l + 4},${8})`);
+    let kx = 0;
+    key.forEach(([c, t]) => {
+      kg.append("rect").attr("x", kx).attr("y", -6).attr("width", 9).attr("height", 9).attr("rx", 2).attr("fill", c);
+      const tx = kg.append("text").attr("x", kx + 13).attr("y", 2).style("font-size", "10px").text(t);
+      kx += 13 + tx.node().getComputedTextLength() + 14;
+    });
+    // hover targets per year
+    g.selectAll(".hit").data(YEARS).join("rect").attr("x", yr => x(yr) - (chartW - M.l) / NY / 2).attr("width", (chartW - M.l) / NY).attr("y", M.t).attr("height", h - M.t - M.b).attr("fill", "transparent").style("cursor", "pointer")
+      .on("mousemove", (ev, yr) => { const i = YEARS.indexOf(yr); showTip(`<b>${P.title}, ${yr}</b><div class="num">${P.upLab}: <b>${fmt(P.up[i])}</b></div>${hasDown ? `<div class="num">${P.downLab}: <b>${fmt(P.down[i])}</b></div>` : ""}${P.net ? `<div class="num">Net: <b>${signed(P.up[i] - P.down[i])}</b></div>` : ""}<div class="k">Click to jump to ${yr}</div>`, ev); })
+      .on("mouseleave", hideTip).on("click", (ev, yr) => setYear(YEARS.indexOf(yr)));
+
+    // partner lists
+    const lists = [P.A, P.B].filter(Boolean);
+    const lx0 = stack ? 0 : chartW + 24, ly0 = stack ? h + 10 : 0, lw = (w - lx0 - 8) / Math.max(1, lists.length);
+    if (stack) h = fullH - h - 10;
+    lists.forEach((L, li) => {
+      const lg = prSvg.append("g").attr("transform", `translate(${lx0 + li * lw},${ly0})`);
+      const lt = lg.append("text").attr("class", "list-title").attr("y", 14).text(L.t);
+      { let t = L.t; const maxW = lw - (women() ? 58 : 14); while (lt.node().getComputedTextLength() > maxW && t.length > 6) { t = t.slice(0, -2); lt.text(t + "…"); } }
+      if (women()) lg.append("text").attr("x", lw - 12).attr("y", 14).attr("text-anchor", "end").style("font-size", "10px").style("fill", "var(--ink-3)").text("women");
+      const rowH = Math.min(24, (h - 26) / 5);
+      const vmax = d3.max(L.items, d => d.v) || 1;
+      const nameW = Math.min(women() ? 150 : 175, lw * (women() ? 0.44 : 0.56)), barMax = lw - nameW - (women() ? 100 : 58);
+      if (!L.items.length) lg.append("text").attr("class", "empty-note").attr("y", 34).text("No recorded corridors.");
+      L.items.forEach((it, i) => {
+        const yy = 26 + i * rowH;
+        const row = lg.append("g").attr("transform", `translate(0,${yy})`).style("cursor", "pointer")
+          .on("click", () => selectCountry(it.id, true))
+          .on("mousemove", ev => showTip(`<b>${it.name}</b><div class="num">${YEARS[y]}: <b>${fmt(it.v)}</b>${it.w >= 0 ? ` · ${wTxt(it.w)}` : ""}</div><div class="num k">1990: ${fmt(it.v0)} · change ${signed(it.v - it.v0)}</div><div class="k">Click to focus</div>`, ev))
+          .on("mouseleave", hideTip);
+        row.append("rect").attr("x", -2).attr("y", 0).attr("width", lw - 8).attr("height", rowH - 2).attr("fill", "transparent");
+        const nm = row.append("text").attr("y", rowH / 2 + 3).style("font-size", "11px").style("fill", "var(--ink)").text(it.name);
+        // trim long names to their column
+        let s = it.name; while (nm.node().getComputedTextLength() > nameW - 6 && s.length > 4) { s = s.slice(0, -2); nm.text(s + "…"); }
+        const bwid = Math.max(1.5, barMax * it.v / vmax);
+        row.append("rect").attr("x", nameW).attr("y", rowH / 2 - 4).attr("height", 8).attr("rx", 2).attr("width", bwid).attr("fill", women() ? wCol(it.w) : L.col).attr("opacity", 0.85);
+        row.append("text").attr("x", nameW + bwid + 5).attr("y", rowH / 2 + 3).style("font-size", "10.5px").style("font-variant-numeric", "tabular-nums").style("fill", "var(--ink-2)")
+          .text(it.growth ? `+${fmt(it.v - it.v0)}` : fmt(it.v));
+        if (women()) row.append("text").attr("x", lw - 12).attr("y", rowH / 2 + 3).attr("text-anchor", "end").style("font-size", "10.5px").style("font-variant-numeric", "tabular-nums").style("font-weight", 600).style("fill", "var(--ink-2)").text(it.w >= 0 ? it.w + "%" : "-");
+      });
+    });
+  }
+
+  // ------------------------------------------------------------------ GUIDED TOUR
+  // Every figure below was checked against data/migration.json (see README).
+  const nFlipNow = () => SC.filter(c => flipped(c, NY - 1)).length;
+  const TOUR = [
+    { h: "304 million people live outside the country they were born in",
+      p: "That is about double the 154 million of 1990. Each line is a corridor: people born in one country and living in another. Lines taper towards where they live now. Countries are blue where more people arrived than left, red where more left.",
+      layer: "size" },
+    { h: "Thirty years in motion",
+      p: "The animation runs from 1990 to 2024. Watch the highlighted ribbon from Central & Southern Asia to Northern Africa & Western Asia: 4.1 million people in 1990, 19.5 million in 2024. About 94% of them live in Saudi Arabia, the UAE and the other Gulf states.",
+      layer: "size", ribbon: [5, 4], play: true },
+    { h: "A war turned Syria into a sender",
+      p: "In 1990, 296,000 people born in Syria lived abroad. By 2024 it was 8.9 million, and 3.6 million of them live in Türkiye. On the scatter plot, Syria's trail drops below the line between 2010 and 2015.",
+      layer: "size", country: 760 },
+    { h: "Ireland flipped the other way",
+      p: "In 1990, 927,000 people born in Ireland lived abroad and 228,000 immigrants lived in Ireland. By 2024 there were 1.2 million immigrants. Ireland's trail crosses into the net receivers between 2010 and 2015.",
+      layer: "size", country: 372 },
+    { h: "Who moves? Mostly men to the Gulf",
+      p: "Corridors are now coloured by the share of women. Only 8% of the 2.4 million people from Bangladesh living in Saudi Arabia are women, and women are 22% of all immigrants there. Purple lines mean mostly men.",
+      layer: "women", country: 682, zoom: [[28, 2], [95, 40]] },
+    { h: "…and mostly women to Hong Kong",
+      p: "The opposite pattern: 98% of people from the Philippines and 96% of people from Indonesia living in Hong Kong are women. They are the most female corridors of over 100,000 people in the whole dataset.",
+      layer: "women", country: 344, zoom: [[92, -12], [134, 36]] },
+    { h: "Your turn",
+      p: () => `${nFlipNow()} countries with over 500,000 people are now on the other side of the line from 1990, in both directions. Click any country, region arc or ribbon to explore, or switch the colouring at the top.`,
+      layer: "size", flip: true },
+  ];
+  const tourEl = document.getElementById("tour");
+  let tourI = -1;
+  document.getElementById("tour-dots").innerHTML = TOUR.map(() => "<i></i>").join("");
+  function stopPlay() { if (S.playing) { clearInterval(S.playing); S.playing = null; setPlayIcon(false); } }
+  function zoomToBounds(b) {
+    const [w, h] = sizeOf(mapBody);
+    if (!b) { mapSvg.transition().duration(700).call(zoom.transform, d3.zoomIdentity); return; }
+    const p0 = projection([b[0][0], b[1][1]]), p1 = projection([b[1][0], b[0][1]]);
+    const cardW = tourEl.hidden || innerWidth <= 980 ? 0 : tourEl.offsetWidth + 24;   // keep the focus clear of the tour card
+    const availW = w - cardW - 20, availH = h - 20;
+    const k = Math.max(1, Math.min(9, Math.min(availW / (p1[0] - p0[0]), availH / (p1[1] - p0[1]))));
+    const cx = (p0[0] + p1[0]) / 2, cy = (p0[1] + p1[1]) / 2;
+    const tx = cardW + 10 + availW / 2 - k * cx, ty = h / 2 - k * cy;
+    mapSvg.transition().duration(900).call(zoom.transform, d3.zoomIdentity.translate(tx, ty).scale(k));
+  }
+  function showStep(i) {
+    tourI = i; const st = TOUR[i];
+    stopPlay();
+    tourEl.hidden = false;
+    document.getElementById("tour-step").textContent = `Step ${i + 1} of ${TOUR.length}`;
+    document.getElementById("tour-h").textContent = st.h;
+    document.getElementById("tour-p").textContent = typeof st.p === "function" ? st.p() : st.p;
+    document.querySelectorAll("#tour-dots i").forEach((d, k) => d.classList.toggle("on", k === i));
+    document.getElementById("tour-back").disabled = i === 0;
+    document.getElementById("tour-next").textContent = i === TOUR.length - 1 ? "Finish" : "Next";
+    S.layer = st.layer;
+    document.getElementById("lay-size").setAttribute("aria-pressed", S.layer === "size");
+    document.getElementById("lay-women").setAttribute("aria-pressed", S.layer === "women");
+    S.flip = !!st.flip; flipBtn.classList.toggle("on", S.flip); flipBtn.setAttribute("aria-pressed", S.flip);
+    S.country = st.country ?? null; S.region = st.region ?? null; S.ribbon = st.ribbon ?? null;
+    S.y = st.play ? 0 : NY - 1; yearInput.value = S.y; document.getElementById("year-label").textContent = YEARS[S.y];
+    renderAll(true);
+    zoomToBounds(st.zoom || null);
+    if (st.play) setTimeout(() => { if (tourI === i && !S.playing) togglePlay(); }, 900);
+  }
+  function endTour() { tourI = -1; tourEl.hidden = true; stopPlay(); }
+  document.getElementById("tour-start").addEventListener("click", () => showStep(0));
+  document.getElementById("tour-next").addEventListener("click", () => tourI < TOUR.length - 1 ? showStep(tourI + 1) : endTour());
+  document.getElementById("tour-back").addEventListener("click", () => tourI > 0 && showStep(tourI - 1));
+  document.getElementById("tour-x").addEventListener("click", endTour);
+
+  // ------------------------------------------------------------------ linking
+  function hoverCountry(id) {
+    if (S.hover === id) return;
+    S.hover = id;
+    renderMapFills();
+    renderScatter(false);
+  }
+  function renderAll(animate) {
+    const lab = selLabel();
+    document.getElementById("chip").hidden = !lab;
+    document.getElementById("crumb-world").hidden = !!lab;
+    document.getElementById("chip-text").textContent = lab || "";
+    renderMap(animate); renderChord(animate); renderScatter(animate); renderProfile(animate);
+  }
+  const unkShare = 100 * D.unknownOrigin[NY - 1] / D.worldTotal[NY - 1];
+  document.getElementById("unk-note").textContent = `Corridors and ribbons leave out migrants whose country of birth is unknown (${unkShare.toFixed(1)}% in 2024).`;
+  renderLegend();
+  const ro = new ResizeObserver(() => { layoutMap(); renderAll(false); });
+  ro.observe(document.querySelector(".app"));
+  layoutMap(); renderAll(false);
+})().catch(err => {
+  document.body.insertAdjacentHTML("beforeend", `<p style="padding:16px;color:var(--ink)">The data could not be loaded (${err.message}). If you opened this file directly, run a local web server in this folder (for example <code>python3 -m http.server</code>) and open http://localhost:8000.</p>`);
+});
+</script>
+</body>
+</html>
