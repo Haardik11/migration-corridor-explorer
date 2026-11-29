@@ -1,0 +1,83 @@
+# Verify, then publish the site/ folder to GitHub Pages.
+#
+# On every push to main this workflow:
+#   1. rebuilds site/data/ from the raw UN workbooks in raw/ (scripts 01 and 02),
+#   2. recomputes every number in the report with an independent script (03),
+#   3. re-runs the colour-blindness check on the page's colours (04),
+#   4. fails if any rebuilt file differs from the committed one, so the published page
+#      can never drift away from the data or the report;
+#   5. only then deploys site/ to GitHub Pages.
+#
+# One-time setting: Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+name: Verify and deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Node dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: 01 Rebuild migration data from the raw UN workbooks
+        run: python scripts/01_process.py
+      - name: 02 Rebuild map outlines and corridor end points
+        run: node scripts/02_map_and_centroids.mjs
+      - name: 03 Recompute every figure in the report (independent check)
+        run: python scripts/03_report_numbers.py
+      - name: 04 Check the colours for colour-vision deficiency
+        run: python scripts/04_check_colours.py
+
+      - name: Fail if anything differs from the committed files
+        run: |
+          git status --short
+          git diff --stat --exit-code -- site/data report_numbers.txt colour_check.txt
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Report numbers"; echo '```'; cat report_numbers.txt; echo '```'
+            echo "## Colour check"; echo '```'; cat colour_check.txt; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    needs: verify
+    if: github.event_name != 'pull_request'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@v4

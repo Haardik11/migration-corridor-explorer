@@ -1,0 +1,34 @@
+Colour-vision check of site/index.html. Difference = OKLab distance x 100 (ok >= 8; floor 6-8 needs labels; LOW < 6).
+Simulation: Machado, Oliveira and Fernandes (2009), full severity.
+
+theme pair                                         colours              normal  protan  deutan  tritan
+light regions: N. America / Latin Am.              #2a78d6 vs #eb6834    33.6    24.7    31.7    32.7   ok
+light regions: Latin Am. / Europe                  #eb6834 vs #1baf7a    27.6    12.6     9.2    33.3   ok
+light regions: Europe / Sub-Sah. Africa            #1baf7a vs #eda100    22.9     9.1    16.5    27.0   ok
+light regions: Sub-Sah. Africa / N. Africa & W. Asia #eda100 vs #d7429b    29.2    29.3    23.9    16.3   ok
+light regions: N. Africa & W. Asia / C. & S. Asia  #d7429b vs #008300    38.5    19.8    15.7    31.4   ok
+light regions: C. & S. Asia / E. & SE Asia         #008300 vs #6250d6    35.5    30.2    28.8     7.6   floor
+light regions: E. & SE Asia / Oceania              #6250d6 vs #e34948    31.5    24.3    30.8    33.3   ok
+light regions: Oceania / N. America                #e34948 vs #2a78d6    32.3    21.6    27.3    34.5   ok
+light regions, closest non-neighbours (r1, r5)     #eb6834 vs #008300    31.0     3.2    15.6    33.9   info
+light net balance: two ends                        #a8312d vs #1f5ea9    26.6    19.7    22.3    28.3   ok
+light net balance: either side of midpoint         #f6b6ac vs #b8d4f5    12.5    10.5     9.9    15.1   ok
+light share of women: two ends                     #4f2f94 vs #a14d06    27.3    24.4    28.1    21.8   ok
+light share of women: either side of midpoint      #9b59cf vs #d9822b    28.7    28.6    29.2    16.2   ok
+light share of women: midpoint vs mostly men       #a8a8a8 vs #9b59cf    22.8    23.0    20.6    15.7   ok
+light share of women: midpoint vs mostly women     #a8a8a8 vs #d9822b    15.1    15.7    13.5    16.2   ok
+dark  regions: N. America / Latin Am.              #3987e5 vs #d95926    31.8    26.8    28.6    32.4   ok
+dark  regions: Latin Am. / Europe                  #d95926 vs #199e70    26.5    12.6     9.4    32.4   ok
+dark  regions: Europe / Sub-Sah. Africa            #199e70 vs #c98500    19.8     8.4    12.6    24.4   ok
+dark  regions: Sub-Sah. Africa / N. Africa & W. Asia #c98500 vs #d55181    19.3    18.0    13.2     8.7   ok
+dark  regions: N. Africa & W. Asia / C. & S. Asia  #d55181 vs #0ca30c    35.8    20.0     9.9    31.0   ok
+dark  regions: C. & S. Asia / E. & SE Asia         #0ca30c vs #9085e9    34.0    27.6    25.6    10.2   ok
+dark  regions: E. & SE Asia / Oceania              #9085e9 vs #e66767    22.5    19.5    21.3    24.3   ok
+dark  regions: Oceania / N. America                #e66767 vs #3987e5    29.0    19.2    24.9    31.4   ok
+dark  regions, closest non-neighbours (r2, r5)     #199e70 vs #0ca30c     9.8     8.5     8.7     1.1   info
+dark  net balance: two ends                        #f07b73 vs #7fb4f2    23.4    19.1    18.0    29.0   ok
+dark  net balance: either side of midpoint         #4d2a26 vs #233650     9.6     7.4     8.2    11.8   floor
+dark  share of women: two ends                     #b7a2f7 vs #f7b56a    22.9    22.4    23.6    13.0   ok
+dark  share of women: either side of midpoint      #9972ca vs #c46f22    22.7    23.5    22.9    14.2   ok
+dark  share of women: midpoint vs mostly men       #616161 vs #9972ca    19.0    17.2    16.7    13.5   ok
+dark  share of women: midpoint vs mostly women     #616161 vs #c46f22    19.1    13.8    18.8    20.8   ok
