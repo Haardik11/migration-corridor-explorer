@@ -598,6 +598,10 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
   let chordR = 100, prevChord = new Map();
   const chordLayout = d3.chordDirected().padAngle(0.035).sortSubgroups(d3.descending).sortChords(d3.descending);
   function renderChord(animate) {
+    // set the subtitle first: it can wrap to two lines and change the space left for the diagram
+    document.getElementById("chord-sub").textContent = women()
+      ? "Ribbons run from region of birth to region of residence, coloured by the share of women. Arcs keep their region colour."
+      : "Ribbons run from region of birth to region of residence. Click an arc or ribbon.";
     const [w, h] = sizeOf(chordBody);
     chordR = Math.max(40, Math.min(w * 0.5 - 152, h * 0.5 - 24));
     gC.attr("transform", `translate(${w / 2},${h / 2 + 4})`);
@@ -623,9 +627,6 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
     const mF = D.regionMatrixF[S.y];
     const ribFill = d => women() ? wCol(wPct(mF[d.source.index][d.target.index], m[d.source.index][d.target.index])) : regColor(d.source.index);
     ribsAll.attr("fill", ribFill);
-    document.getElementById("chord-sub").textContent = women()
-      ? "Ribbons run from region of birth to region of residence, coloured by the share of women. Arcs keep their region colour."
-      : "Ribbons run from region of birth to region of residence. Click an arc or ribbon.";
     const op = d => active(d.source.index, d.target.index) ? 0.78 : 0.07;
     const prev = prevChord;
     const tweenRib = d => {
@@ -671,14 +672,18 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
       const a = (d.startAngle + d.endAngle) / 2;
       return { i: d.index, a, right: Math.sin(a) >= 0, ay: -Math.cos(a) * (chordR + 14), ax: Math.sin(a) * (chordR + 14), y: -Math.cos(a) * (chordR + 22) };
     });
-    const gap = 27, lim = h / 2 - 16;
+    // stack each side's labels in a column; shrink the spacing when the panel is short, so every
+    // label stays inside the panel and none overlap
+    const lim = h / 2 - 16;
     for (const side of [true, false]) {
       const s = pos.filter(p => p.right === side).sort((p, q) => p.y - q.y);
+      if (!s.length) continue;
+      const gap = Math.min(27, (2 * lim - 12) / Math.max(1, s.length - 1));
+      s.forEach(p => { p.y = Math.max(-lim, Math.min(lim - 12, p.y)); });
       for (let k = 1; k < s.length; k++) if (s[k].y - s[k - 1].y < gap) s[k].y = s[k - 1].y + gap;
-      if (s.length && s[s.length - 1].y > lim - 12) { const shift = s[s.length - 1].y - (lim - 12); s.forEach(p => p.y -= shift); }
+      if (s[s.length - 1].y > lim - 12) { const shift = s[s.length - 1].y - (lim - 12); s.forEach(p => p.y -= shift); }
       for (let k = s.length - 2; k >= 0; k--) if (s[k + 1].y - s[k].y < gap) s[k].y = s[k + 1].y - gap;
-      s.forEach(p => { p.y = Math.max(-lim, p.y); });
-      for (let k = 1; k < s.length; k++) if (s[k].y - s[k - 1].y < gap) s[k].y = s[k - 1].y + gap;
+      if (s[0].y < -lim) { const shift = -lim - s[0].y; s.forEach(p => p.y += shift); }
     }
     const colX = chordR + 30;
     gLab.selectAll("path.lead").data(pos, p => p.i).join("path").attr("class", "lead")
