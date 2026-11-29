@@ -1,0 +1,11 @@
+{
+  "name": "migration-corridor-explorer",
+  "private": true,
+  "type": "module",
+  "description": "Dependencies for scripts/02_map_and_centroids.mjs (map outlines and corridor end points).",
+  "dependencies": {
+    "d3": "7.9.0",
+    "topojson-client": "3.1.0",
+    "world-atlas": "2.0.2"
+  }
+}
