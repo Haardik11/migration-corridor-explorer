@@ -107,6 +107,15 @@ button.on { background: var(--ink); color: var(--panel); border-color: var(--ink
 .tour .x { position: absolute; right: 6px; top: 6px; border: 0; background: transparent; font-size: 16px; line-height: 1; padding: 4px 7px; color: var(--ink-3); }
 .tour .next { background: var(--ink); color: var(--panel); border-color: var(--ink); font-weight: 600; }
 .tour[hidden] { display: none !important; }
+/* hands-free tour (#autoplay): panel highlight, pointer ring and step timer */
+.panel, .ctl { transition: box-shadow 0.35s ease; }
+.auto-hl { box-shadow: 0 0 0 2px var(--accent), 0 0 0 7px color-mix(in srgb, var(--accent) 22%, transparent); }
+.pointer-ring { position: fixed; z-index: 20; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2.5px solid var(--accent); pointer-events: none; animation: ring 1.4s ease-out infinite; }
+@keyframes ring { 0% { transform: scale(0.6); opacity: 1; } 100% { transform: scale(1.5); opacity: 0.25; } }
+.tour .auto-bar { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 2px; }
+.tour .auto-bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+.tour.auto .nav button { display: none; }
+@media (prefers-reduced-motion: reduce) { .pointer-ring { animation: none; } }
 .wbins { display: flex; }
 .wbins span { width: 34px; height: 9px; display: block; }
 .wlab { display: flex; width: 170px; font-variant-numeric: tabular-nums; margin-top: 2px; }
@@ -235,6 +244,7 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
         <h3 id="tour-h"></h3>
         <p id="tour-p"></p>
         <div class="nav"><div class="dots" id="tour-dots"></div><button id="tour-back">Back</button><button class="next" id="tour-next">Next</button></div>
+        <div class="auto-bar" id="auto-bar" hidden><i></i></div>
       </div>
       <div class="mapbtns"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset zoom" title="Reset zoom">⟲</button></div>
     </div>
@@ -273,6 +283,7 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
   </footer>
 </div>
 <div class="tip" id="tip" hidden></div>
+<div class="pointer-ring" id="pointer-ring" hidden></div>
 
 <script src="lib/d3.v7.min.js"></script>
 <script src="lib/topojson-client.min.js"></script>
@@ -1003,10 +1014,83 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
     if (st.play) setTimeout(() => { if (tourI === i && !S.playing) togglePlay(); }, 900);
   }
   function endTour() { tourI = -1; tourEl.hidden = true; stopPlay(); }
+  document.getElementById("tour-x").addEventListener("click", () => { if (autoOn) autoStop(); });
   document.getElementById("tour-start").addEventListener("click", () => showStep(0));
   document.getElementById("tour-next").addEventListener("click", () => tourI < TOUR.length - 1 ? showStep(tourI + 1) : endTour());
   document.getElementById("tour-back").addEventListener("click", () => tourI > 0 && showStep(tourI - 1));
   document.getElementById("tour-x").addEventListener("click", endTour);
+
+  // ------------------------------------------------------------------ HANDS-FREE TOUR (#autoplay)
+  // Opening the page with #autoplay makes "Take the tour" run by itself: it points at each view,
+  // hovers the largest corridor and steps through the tour on a timer, for recording a voice-over.
+  // Space pauses and resumes, the right arrow skips to the next step, Esc stops.
+  const autoMode = () => location.hash === "#autoplay";
+  const ring = document.getElementById("pointer-ring"), autoBar = document.getElementById("auto-bar");
+  const hl = sel => { document.querySelectorAll(".auto-hl").forEach(e => e.classList.remove("auto-hl")); if (sel) document.querySelector(sel)?.classList.add("auto-hl"); };
+  function hoverFlow(o, d) {
+    const path = gFlows.selectAll("path.flow").filter(f => f.k.o === o && f.k.d === d).node();
+    if (!path) return;
+    const L = path.getTotalLength(), pt = path.getPointAtLength(L * 0.3), m = path.getScreenCTM();
+    const x = m.a * pt.x + m.c * pt.y + m.e, y = m.b * pt.x + m.d * pt.y + m.f;
+    path.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y, bubbles: true }));
+    ring.style.left = x + "px"; ring.style.top = y + "px"; ring.hidden = false;
+  }
+  const unhover = () => { ring.hidden = true; hideTip(); renderMap(false); };
+  function stepBar(sec) {
+    const i = autoBar.firstElementChild; autoBar.hidden = false;
+    i.style.transition = "none"; i.style.width = "0"; void i.offsetWidth;
+    i.style.transition = `width ${sec}s linear`; i.style.width = "100%";
+  }
+  // times in seconds from the click, paced for the video script
+  const AUTO = [
+    { t: 0, step: true, f: () => { endTour(); S.country = S.region = S.ribbon = null; S.layer = "size"; setLayer("size"); setYear(NY - 1); zoomToBounds(null); } },
+    { t: 19, f: () => hl("#map-panel") },
+    { t: 22, f: () => hl("#chord-panel") },
+    { t: 25, f: () => hl("#scatter-panel") },
+    { t: 28, f: () => hl("#profile-panel") },
+    { t: 31, step: true, f: () => { hl(null); showStep(0); } },
+    { t: 34, f: () => zoomToBounds([[-128, 12], [-64, 52]]) },
+    { t: 35.5, f: () => hoverFlow(484, 840) },
+    { t: 48, step: true, f: () => { unhover(); showStep(1); hl("#chord-panel"); } },
+    { t: 62, step: true, f: () => { showStep(2); hl("#scatter-panel"); } },
+    { t: 74, step: true, f: () => showStep(3) },
+    { t: 80, step: true, f: () => { hl(null); showStep(4); } },
+    { t: 89, step: true, f: () => showStep(5) },
+    { t: 95, step: true, f: () => showStep(6) },
+    { t: 98, f: () => hl("#scatter-panel") },
+    { t: 102, f: () => hl(".ctl[role=group]") },
+    { t: 106, f: () => hl(null) },
+    { t: 116, step: true, f: () => { autoStop(); S.flip = false; flipBtn.classList.remove("on"); flipBtn.setAttribute("aria-pressed", false); clearSel(); zoomToBounds(null); } },
+  ];
+  let autoT0 = 0, autoAt = 0, autoTimers = [], autoOn = false, autoPaused = false;
+  function autoSchedule(from) {           // run every action at or after `from` seconds
+    autoTimers.forEach(clearTimeout); autoTimers = [];
+    autoT0 = performance.now() - from * 1000;
+    AUTO.forEach((a, k) => {
+      if (a.t < from) return;
+      autoTimers.push(setTimeout(() => {
+        autoAt = a.t; a.f();
+        const nx = AUTO.slice(k + 1).find(b => b.step);
+        if (a.step && tourI >= 0 && nx) stepBar(nx.t - a.t);
+      }, (a.t - from) * 1000));
+    });
+  }
+  function autoStart() { autoOn = true; autoPaused = false; tourEl.classList.add("auto"); autoSchedule(0); }
+  function autoStop() { autoOn = false; autoTimers.forEach(clearTimeout); autoTimers = []; ring.hidden = true; hl(null); tourEl.classList.remove("auto"); autoBar.hidden = true; endTour(); }
+  function autoPause() {
+    const now = (performance.now() - autoT0) / 1000;
+    if (!autoPaused) { autoPaused = true; autoTimers.forEach(clearTimeout); autoTimers = []; autoAt = now; stopPlay(); const i = autoBar.firstElementChild; i.style.width = getComputedStyle(i).width; i.style.transition = "none"; }
+    else { autoPaused = false; autoSchedule(autoAt + 0.001); if (tourI === 1 && S.y < NY - 1) togglePlay();
+      const nx = AUTO.find(b => b.step && b.t > autoAt); const i = autoBar.firstElementChild; if (nx) { i.style.transition = `width ${nx.t - autoAt}s linear`; i.style.width = "100%"; } }
+  }
+  function autoSkip() { const now = autoPaused ? autoAt : (performance.now() - autoT0) / 1000; const nx = AUTO.find(b => b.step && b.t > now + 0.01); if (!nx) return; autoPaused = false; ring.hidden = true; hideTip(); autoSchedule(nx.t); }
+  document.getElementById("tour-start").addEventListener("click", e => { if (autoMode()) { e.stopImmediatePropagation(); autoStart(); } }, true);
+  addEventListener("keydown", e => {
+    if (!autoOn) return;
+    if (e.key === " ") { e.preventDefault(); e.stopImmediatePropagation(); autoPause(); }
+    else if (e.key === "ArrowRight") { e.preventDefault(); e.stopImmediatePropagation(); autoSkip(); }
+    else if (e.key === "Escape") { e.stopImmediatePropagation(); autoStop(); }
+  }, true);
 
   // ------------------------------------------------------------------ linking
   function hoverCountry(id) {
