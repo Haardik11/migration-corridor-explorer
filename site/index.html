@@ -833,8 +833,8 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
         .map(k => ({ name: `${shortName(C.get(k.o).name)} → ${shortName(C.get(k.d).name)}`, v: k.v[y], v0: k.v[0], id: a === b ? k.d : (ro === a ? k.d : k.o), w: k.f[y] }));
       if (a === b) return { title: `Within ${REG[a].name}`, sub: `${YEARS[y]}: ${fmt(ab[y])} people live in a different ${REG[a].name} country from the one they were born in.`, up: ab, down: null, upLab: "Migrants within the region", net: false,
         A: { t: "Largest corridors", items: top(a, a), col: "var(--flow)" }, B: null };
-      return { title: `${REG[a].name} ⇄ ${REG[b].name}`, sub: `${YEARS[y]}: ${fmt(ab[y])} born in ${REG[a].name} live in ${REG[b].name}; ${fmt(ba[y])} the other way.`, up: ab, down: ba, upLab: `${REG[a].name} → ${REG[b].name}`, downLab: `${REG[b].name} → ${REG[a].name}`, net: false,
-        A: { t: `Largest corridors ${REG[a].name} → ${REG[b].name}`, items: top(a, b), col: "var(--in)" }, B: { t: `Largest corridors back`, items: top(b, a), col: "var(--out)" } };
+      return { title: `${REG[a].name} ⇄ ${REG[b].name}`, sub: `${YEARS[y]}: ${fmt(ab[y])} born in ${REG[a].name} live in ${REG[b].name}; ${fmt(ba[y])} the other way.`, up: ab, down: ba, upLab: `${SHORT_REG[a]} → ${SHORT_REG[b]}`, downLab: `${SHORT_REG[b]} → ${SHORT_REG[a]}`, net: false,
+        A: { t: `Largest corridors ${SHORT_REG[a]} → ${SHORT_REG[b]}`, items: top(a, b), col: "var(--in)" }, B: { t: `Largest corridors back`, items: top(b, a), col: "var(--out)" } };
     }
     if (S.region != null) {
       const r = S.region, cs = [...C.values()].filter(c => c.reg === r);
@@ -861,6 +861,22 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
     const chartW = stack ? w : Math.min(w * 0.46, 460);
     const fullH = h; if (stack) h = Math.round(fullH * 0.5);
     const M = { l: 48, t: 16, b: 18 };
+    // series key, top-left of chart; wraps onto a second line instead of running into the lists
+    const key = [[P.down ? "var(--in)" : "var(--flow)", P.upLab]];
+    if (P.down) key.push(["var(--out)", P.downLab]);
+    if (P.net) key.push(["var(--ink)", "Net"]);
+    const kg = prSvg.append("g").attr("transform", `translate(${M.l + 4},${8})`);
+    { const keyW = chartW - M.l - 12; let kx = 0, ky = 0;
+      key.forEach(([c, t]) => {
+        const it = kg.append("g");
+        it.append("rect").attr("y", -6).attr("width", 9).attr("height", 9).attr("rx", 2).attr("fill", c);
+        const tx = it.append("text").attr("x", 13).attr("y", 2).style("font-size", "10px").text(t);
+        const iw = 13 + tx.node().getComputedTextLength();
+        if (kx > 0 && kx + iw > keyW) { kx = 0; ky += 13; }
+        it.attr("transform", `translate(${kx},${ky})`);
+        kx += iw + 14;
+      });
+      M.t += ky; }
     const x = d3.scaleLinear().domain([1988, 2026]).range([M.l, chartW - 8]);
     const mx = d3.max([...P.up, ...(P.down || [0])]) || 1;
     const hasDown = !!P.down;
@@ -888,17 +904,6 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
     }
     g.selectAll(".yl").data(YEARS).join("text").attr("x", yr => x(yr)).attr("y", h - 4).attr("text-anchor", "middle")
       .style("font-size", "10px").style("font-variant-numeric", "tabular-nums").style("fill", (yr, i) => i === y ? "var(--ink)" : "var(--ink-3)").style("font-weight", (yr, i) => i === y ? 600 : 400).text(yr => stack ? "’" + String(yr).slice(2) : yr);
-    // series key, top-left of chart
-    const key = [[hasDown ? "var(--in)" : "var(--flow)", P.upLab]];
-    if (hasDown) key.push(["var(--out)", P.downLab]);
-    if (P.net) key.push(["var(--ink)", "Net"]);
-    const kg = g.append("g").attr("transform", `translate(${M.l + 4},${8})`);
-    let kx = 0;
-    key.forEach(([c, t]) => {
-      kg.append("rect").attr("x", kx).attr("y", -6).attr("width", 9).attr("height", 9).attr("rx", 2).attr("fill", c);
-      const tx = kg.append("text").attr("x", kx + 13).attr("y", 2).style("font-size", "10px").text(t);
-      kx += 13 + tx.node().getComputedTextLength() + 14;
-    });
     // hover targets per year
     g.selectAll(".hit").data(YEARS).join("rect").attr("x", yr => x(yr) - (chartW - M.l) / NY / 2).attr("width", (chartW - M.l) / NY).attr("y", M.t).attr("height", h - M.t - M.b).attr("fill", "transparent").style("cursor", "pointer")
       .on("mousemove", (ev, yr) => { const i = YEARS.indexOf(yr); showTip(`<b>${P.title}, ${yr}</b><div class="num">${P.upLab}: <b>${fmt(P.up[i])}</b></div>${hasDown ? `<div class="num">${P.downLab}: <b>${fmt(P.down[i])}</b></div>` : ""}${P.net ? `<div class="num">Net: <b>${signed(P.up[i] - P.down[i])}</b></div>` : ""}<div class="k">Click to jump to ${yr}</div>`, ev); })
