@@ -107,13 +107,11 @@ button.on { background: var(--ink); color: var(--panel); border-color: var(--ink
 .tour .x { position: absolute; right: 6px; top: 6px; border: 0; background: transparent; font-size: 16px; line-height: 1; padding: 4px 7px; color: var(--ink-3); }
 .tour .next { background: var(--ink); color: var(--panel); border-color: var(--ink); font-weight: 600; }
 .tour[hidden] { display: none !important; }
-/* hands-free tour (#autoplay): panel highlight, pointer ring and step timer */
+/* presenter tour (#autoplay): panel highlight and pointer ring */
 .panel, .ctl { transition: box-shadow 0.35s ease; }
 .auto-hl { box-shadow: 0 0 0 2px var(--accent), 0 0 0 7px color-mix(in srgb, var(--accent) 22%, transparent); }
 .pointer-ring { position: fixed; z-index: 20; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2.5px solid var(--accent); pointer-events: none; animation: ring 1.4s ease-out infinite; }
 @keyframes ring { 0% { transform: scale(0.6); opacity: 1; } 100% { transform: scale(1.5); opacity: 0.25; } }
-.tour .auto-bar { height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; margin-top: 2px; }
-.tour .auto-bar i { display: block; height: 100%; width: 0; background: var(--accent); }
 .tour.auto .nav button { display: none; }
 @media (prefers-reduced-motion: reduce) { .pointer-ring { animation: none; } }
 .wbins { display: flex; }
@@ -244,7 +242,6 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
         <h3 id="tour-h"></h3>
         <p id="tour-p"></p>
         <div class="nav"><div class="dots" id="tour-dots"></div><button id="tour-back">Back</button><button class="next" id="tour-next">Next</button></div>
-        <div class="auto-bar" id="auto-bar" hidden><i></i></div>
       </div>
       <div class="mapbtns"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset zoom" title="Reset zoom">⟲</button></div>
     </div>
@@ -1020,12 +1017,12 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
   document.getElementById("tour-back").addEventListener("click", () => tourI > 0 && showStep(tourI - 1));
   document.getElementById("tour-x").addEventListener("click", endTour);
 
-  // ------------------------------------------------------------------ HANDS-FREE TOUR (#autoplay)
-  // Opening the page with #autoplay makes "Take the tour" run by itself: it points at each view,
-  // hovers the largest corridor and steps through the tour on a timer, for recording a voice-over.
-  // Space pauses and resumes, the right arrow skips to the next step, Esc stops.
+  // ------------------------------------------------------------------ PRESENTER TOUR (#autoplay)
+  // Opening the page with #autoplay turns "Take the tour" into a presenter mode for recording a
+  // voice-over: each press of the space bar (or right arrow) moves to the next section, which then
+  // points at the views, zooms and highlights by itself. The left arrow goes back, Esc stops.
   const autoMode = () => location.hash === "#autoplay";
-  const ring = document.getElementById("pointer-ring"), autoBar = document.getElementById("auto-bar");
+  const ring = document.getElementById("pointer-ring");
   const hl = sel => { document.querySelectorAll(".auto-hl").forEach(e => e.classList.remove("auto-hl")); if (sel) document.querySelector(sel)?.classList.add("auto-hl"); };
   function hoverFlow(o, d) {
     const path = gFlows.selectAll("path.flow").filter(f => f.k.o === o && f.k.d === d).node();
@@ -1035,60 +1032,41 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
     path.dispatchEvent(new MouseEvent("mousemove", { clientX: x, clientY: y, bubbles: true }));
     ring.style.left = x + "px"; ring.style.top = y + "px"; ring.hidden = false;
   }
-  const unhover = () => { ring.hidden = true; hideTip(); renderMap(false); };
-  function stepBar(sec) {
-    const i = autoBar.firstElementChild; autoBar.hidden = false;
-    i.style.transition = "none"; i.style.width = "0"; void i.offsetWidth;
-    i.style.transition = `width ${sec}s linear`; i.style.width = "100%";
+  const unpoint = () => { if (!ring.hidden) { ring.hidden = true; hideTip(); renderMap(false); } };
+  function worldView() {
+    endTour(); S.country = S.region = S.ribbon = null; S.flip = false;
+    flipBtn.classList.remove("on"); flipBtn.setAttribute("aria-pressed", false);
+    setLayer("size"); setYear(NY - 1); clearSel(); zoomToBounds(null);
   }
-  // times in seconds from the click, paced for the video script
-  const AUTO = [
-    { t: 0, step: true, f: () => { endTour(); S.country = S.region = S.ribbon = null; S.layer = "size"; setLayer("size"); setYear(NY - 1); zoomToBounds(null); } },
-    { t: 30, f: () => hl("#map-panel") },
-    { t: 33, f: () => hl("#chord-panel") },
-    { t: 36, f: () => hl("#scatter-panel") },
-    { t: 39, f: () => hl("#profile-panel") },
-    { t: 42, step: true, f: () => { hl(null); showStep(0); } },
-    { t: 45, f: () => zoomToBounds([[-128, 12], [-64, 52]]) },
-    { t: 46.5, f: () => hoverFlow(484, 840) },
-    { t: 59, step: true, f: () => { unhover(); showStep(1); hl("#chord-panel"); } },
-    { t: 73, step: true, f: () => { showStep(2); hl("#scatter-panel"); } },
-    { t: 85, step: true, f: () => showStep(3) },
-    { t: 91, step: true, f: () => { hl(null); showStep(4); } },
-    { t: 100, step: true, f: () => showStep(5) },
-    { t: 106, step: true, f: () => showStep(6) },
-    { t: 109, f: () => hl("#scatter-panel") },
-    { t: 113, f: () => hl(".ctl[role=group]") },
-    { t: 117, f: () => hl(null) },
-    { t: 127, step: true, f: () => { autoStop(); S.flip = false; flipBtn.classList.remove("on"); flipBtn.setAttribute("aria-pressed", false); clearSel(); zoomToBounds(null); } },
+  // one entry per press; each is a list of [seconds after the press, action]
+  const SECTIONS = [
+    [[0, worldView]],                                                        // intro
+    [[0, () => hl("#map-panel")], [2.5, () => hl("#chord-panel")],           // the four views
+     [5, () => hl("#scatter-panel")], [7.5, () => hl("#profile-panel")], [10.5, () => hl(null)]],
+    [[0, () => { hl(null); showStep(0); }], [1.5, () => zoomToBounds([[-128, 12], [-64, 52]])],
+     [3, () => hoverFlow(484, 840)]],                                        // the map, Mexico to US
+    [[0, () => { unpoint(); showStep(1); hl("#chord-panel"); }]],            // animation and chord
+    [[0, () => { showStep(2); hl("#scatter-panel"); }]],                     // Syria
+    [[0, () => showStep(3)]],                                                // Ireland
+    [[0, () => { hl(null); showStep(4); }]],                                 // Saudi Arabia
+    [[0, () => showStep(5)]],                                                // Hong Kong
+    [[0, () => showStep(6)], [1.5, () => hl("#scatter-panel")],              // what's new
+     [5, () => hl(".ctl[role=group]")], [8.5, () => hl(null)]],
+    [[0, () => { hl(null); worldView(); }]],                                 // closing
   ];
-  let autoT0 = 0, autoAt = 0, autoTimers = [], autoOn = false, autoPaused = false;
-  function autoSchedule(from) {           // run every action at or after `from` seconds
+  let autoOn = false, autoSec = -1, autoTimers = [];
+  function runSection(i) {
     autoTimers.forEach(clearTimeout); autoTimers = [];
-    autoT0 = performance.now() - from * 1000;
-    AUTO.forEach((a, k) => {
-      if (a.t < from) return;
-      autoTimers.push(setTimeout(() => {
-        autoAt = a.t; a.f();
-        const nx = AUTO.slice(k + 1).find(b => b.step);
-        if (a.step && tourI >= 0 && nx) stepBar(nx.t - a.t);
-      }, (a.t - from) * 1000));
-    });
+    unpoint(); autoSec = i;
+    SECTIONS[i].forEach(([t, f]) => autoTimers.push(setTimeout(f, t * 1000)));
   }
-  function autoStart() { autoOn = true; autoPaused = false; tourEl.classList.add("auto"); autoSchedule(0); }
-  function autoStop() { autoOn = false; autoTimers.forEach(clearTimeout); autoTimers = []; ring.hidden = true; hl(null); tourEl.classList.remove("auto"); autoBar.hidden = true; endTour(); }
-  function autoPause() {
-    const now = (performance.now() - autoT0) / 1000;
-    if (!autoPaused) { autoPaused = true; autoTimers.forEach(clearTimeout); autoTimers = []; autoAt = now; stopPlay(); const i = autoBar.firstElementChild; i.style.width = getComputedStyle(i).width; i.style.transition = "none"; }
-    else { autoPaused = false; autoSchedule(autoAt + 0.001); if (tourI === 1 && S.y < NY - 1) togglePlay();
-      const nx = AUTO.find(b => b.step && b.t > autoAt); const i = autoBar.firstElementChild; if (nx) { i.style.transition = `width ${nx.t - autoAt}s linear`; i.style.width = "100%"; } }
-  }
-  function autoSkip() { const now = autoPaused ? autoAt : (performance.now() - autoT0) / 1000; const nx = AUTO.find(b => b.step && b.t > now + 0.01); if (!nx) return; autoPaused = false; ring.hidden = true; hideTip(); autoSchedule(nx.t); }
-  document.getElementById("tour-start").addEventListener("click", e => { if (autoMode()) { e.stopImmediatePropagation(); autoStart(); } }, true);
+  function autoStart() { autoOn = true; tourEl.classList.add("auto"); runSection(0); }
+  function autoStop() { autoOn = false; autoTimers.forEach(clearTimeout); autoTimers = []; unpoint(); hl(null); tourEl.classList.remove("auto"); endTour(); }
+  document.getElementById("tour-start").addEventListener("click", e => { if (autoMode()) { e.stopImmediatePropagation(); e.currentTarget.blur(); autoStart(); } }, true);
   addEventListener("keydown", e => {
     if (!autoOn) return;
-    if (e.key === " ") { e.preventDefault(); e.stopImmediatePropagation(); autoPause(); }
-    else if (e.key === "ArrowRight") { e.preventDefault(); e.stopImmediatePropagation(); autoSkip(); }
+    if (e.key === " " || e.key === "ArrowRight") { e.preventDefault(); e.stopImmediatePropagation(); if (autoSec < SECTIONS.length - 1) runSection(autoSec + 1); }
+    else if (e.key === "ArrowLeft") { e.preventDefault(); e.stopImmediatePropagation(); if (autoSec > 0) runSection(autoSec - 1); }
     else if (e.key === "Escape") { e.stopImmediatePropagation(); autoStop(); }
   }, true);
 
