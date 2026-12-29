@@ -140,6 +140,9 @@ for n in ["Spain", "United Kingdom", "Syrian Arab Republic", "Venezuela (Bolivar
     out(f"  {n}", ("sender -> receiver" if net[c][7] > 0 else "receiver -> sender") if c in flips else "did not flip", "s6 examples")
 rates = [100 * imm[c][7] / pop[c][7] for c in ids if pop.get(c, [0] * 8)[7] >= 500_000]
 out("Highest immigrants per 100 residents (population 500k+, 2024)", f"{max(rates):.1f}", "s4 table 'over 70'")
+IND = code["India"]
+out("India: emigrants minus immigrants (2024)", M(emi[IND][7] - imm[IND][7]), "s6 weakness 9")
+out("India: net balance as % of population (2024)", f"{100 * (imm[IND][7] - emi[IND][7]) / pop[IND][7]:.2f}%", "s6 weakness 9, grey class")
 lines.append("")
 
 lines.append("SHARE OF WOMEN (report s4-s6, tour 5-6)")

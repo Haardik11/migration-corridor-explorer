@@ -44,6 +44,8 @@ Countries (population 500k+) whose net balance flipped since 1990               
   Venezuela (Bolivarian Republic of)                               receiver -> sender   [s6 examples]
   Ukraine                                                          receiver -> sender   [s6 examples]
 Highest immigrants per 100 residents (population 500k+, 2024)                    76.7   [s4 table 'over 70']
+India: emigrants minus immigrants (2024)                                       13.74M   [s6 weakness 9]
+India: net balance as % of population (2024)                                   -0.95%   [s6 weakness 9, grey class]
 
 SHARE OF WOMEN (report s4-s6, tour 5-6)
 World: women among international migrants (2024)                                48.0%   [page profile]
