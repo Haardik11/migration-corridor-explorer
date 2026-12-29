@@ -30,7 +30,7 @@ A *migrant* is a person living outside their country of birth (or, in some count
 
 4. Join population from the second workbook. Its location-code column is empty, so rows are matched to Table 1 of the same workbook by row index, with an automatic name check.
 5. Derive immigrants, emigrants, net balance, rates per 100 residents, share of women, the region-to-region matrices and the unknown-origin totals. All totals are computed **before** pruning.
-6. Remove corridors that never reached 1,000 people in any year are removed from the output. This keeps 4,036 of 9,345 non-zero corridors and 99.6% of corridor stock (2024).
+6. Remove corridors that never reached 1,000 people in any year. This keeps 4,036 of 9,345 non-zero corridors and 99.6% of corridor stock (2024).
 
 `scripts/02_map_and_centroids.mjs` adds the country outlines and one end point per country: the centroid of its largest polygon, so overseas territories do not pull France, Norway or the USA into the ocean. Eight small territories without outlines get hand-set points.
 

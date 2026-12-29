@@ -7,7 +7,7 @@
 //   site/data/world-50m.json   Natural Earth 1:50m country outlines (copied from world-atlas)
 //   site/data/centroids.json   one [longitude, latitude] point per country, keyed by UN M49 code
 //
-// Each centroid comes from the country's LARGEST polygon in the 1:10m outlines, so overseas
+// Each centroid comes from the country's largest polygon in the 1:10m outlines, so overseas
 // territories do not pull France, Norway or the USA into the ocean. Eight small territories
 // have no Natural Earth outline; their points are set by hand in MANUAL below.
 import fs from "fs";

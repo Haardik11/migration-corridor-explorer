@@ -4,7 +4,7 @@ Step 3 of the pipeline: recompute every figure quoted in the report and the guid
 Run from the repository root:  python scripts/03_report_numbers.py
 Writes report_numbers.txt.
 
-This script does NOT import or reuse 01_process.py. It reads the raw UN workbook again with
+This script does not import or reuse 01_process.py. It reads the raw UN workbook again with
 its own code, so the figures are checked by a second, independent path. It takes only the
 list of countries and their regions from site/data/migration.json, and it also checks that
 every corridor in that file matches the raw workbook exactly.

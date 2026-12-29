@@ -287,7 +287,7 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
 <script>
 "use strict";
 (async function () {
-  // ------------------------------------------------------------------ data
+  // ------------------------------------------------------------------ DATA
   const [D, world, cent] = await Promise.all([
     fetch("data/migration.json").then(r => r.json()),
     fetch("data/world-50m.json").then(r => r.json()),
@@ -307,9 +307,9 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
   }
   const CORR = D.corridors.map(r => ({ o: r[0], d: r[1], v: r.slice(2, 10), f: r.slice(10, 18) }))
     .filter(k => C.get(k.o).xy && C.get(k.d).xy);
-  const FLOW_MAX = d3.max(CORR, k => d3.max(k.v));       // fixed across years: animation stays honest
+  const FLOW_MAX = d3.max(CORR, k => d3.max(k.v));       // fixed across years, so the animation never re-scales
 
-  // ------------------------------------------------------------------ state
+  // ------------------------------------------------------------------ STATE
   const S = { y: NY - 1, country: null, region: null, ribbon: null, flip: false, topN: 50, hover: null, playing: null, layer: "size" };
   // share-of-women classes (%): <30 | 30-45 | 45-55 | 55-70 | >70
   const W_EDGES = [30, 45, 55, 70];
@@ -319,7 +319,7 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
   const wPct = (f, t) => t ? Math.round(100 * f / t) : -1;
   const wTxt = p => p < 0 ? "no data" : p + "% women";
 
-  // ------------------------------------------------------------------ helpers
+  // ------------------------------------------------------------------ HELPERS
   const fmt = v => {
     const a = Math.abs(v), s = v < 0 ? "−" : "";
     if (a >= 1e6) return s + (a / 1e6).toFixed(a >= 1e7 ? 1 : 2) + "M";
@@ -349,7 +349,7 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
   }
   const flipped = (c, y) => c.pop[y] >= 5e5 && Math.sign(c.net[0]) !== Math.sign(c.net[y]) && c.net[0] !== 0 && c.net[y] !== 0;
 
-  // ------------------------------------------------------------------ controls
+  // ------------------------------------------------------------------ CONTROLS
   const yearInput = document.getElementById("year");
   d3.select("#ticks").selectAll("span").data(YEARS).join("span").text(d => "’" + String(d).slice(2));
   yearInput.addEventListener("input", () => setYear(+yearInput.value));
@@ -675,13 +675,13 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
       g.append("text").attr("class", "v").attr("dy", "1.2em").style("font-size", "10px").style("font-variant-numeric", "tabular-nums");
       return g;
     });
-    // place labels in a column on each side, pushed apart so they never overlap, with leader lines
+    // anchor point for each label, just outside the middle of its arc
     const pos = groups.map(d => {
       const a = (d.startAngle + d.endAngle) / 2;
       return { i: d.index, a, right: Math.sin(a) >= 0, ay: -Math.cos(a) * (chordR + 14), ax: Math.sin(a) * (chordR + 14), y: -Math.cos(a) * (chordR + 22) };
     });
-    // stack each side's labels in a column; shrink the spacing when the panel is short, so every
-    // label stays inside the panel and none overlap
+    // stack each side's labels in a column joined to their arcs by leader lines; the spacing
+    // shrinks when the panel is short, so every label stays inside the panel and none overlap
     const lim = h / 2 - 16;
     for (const side of [true, false]) {
       const s = pos.filter(p => p.right === side).sort((p, q) => p.y - q.y);
@@ -950,7 +950,7 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
   }
 
   // ------------------------------------------------------------------ GUIDED TOUR
-  // Every figure below was checked against data/migration.json (see README).
+  // Every figure below is recomputed in report_numbers.txt by scripts/03_report_numbers.py.
   const nFlipNow = () => SC.filter(c => flipped(c, NY - 1)).length;
   const TOUR = [
     { h: "304 million people live outside the country they were born in",
@@ -1050,9 +1050,9 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
     [[0, () => showStep(3)]],                                                // Ireland
     [[0, () => { hl(null); showStep(4); }]],                                 // Saudi Arabia
     [[0, () => showStep(5)]],                                                // Hong Kong
-    [[0, () => showStep(6)], [1.5, () => hl("#scatter-panel")],              // what's new
+    [[0, () => showStep(6)], [1.5, () => hl("#scatter-panel")],              // novelty and limits
      [5, () => hl(".ctl[role=group]")], [8.5, () => hl(null)]],
-    [[0, () => { hl(null); worldView(); }]],                                 // closing
+    [[0, () => { hl(null); worldView(); }]],                                 // back to the world view
   ];
   let autoOn = false, autoSec = -1, autoTimers = [];
   function runSection(i) {
@@ -1070,7 +1070,7 @@ svg text { font-family: var(--f-body); fill: var(--ink-2); }
     else if (e.key === "Escape") { e.stopImmediatePropagation(); autoStop(); }
   }, true);
 
-  // ------------------------------------------------------------------ linking
+  // ------------------------------------------------------------------ LINKING
   function hoverCountry(id) {
     if (S.hover === id) return;
     S.hover = id;

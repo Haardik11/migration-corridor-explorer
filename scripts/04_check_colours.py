@@ -11,7 +11,7 @@ deuteranopia and tritanopia, and the difference between two colours is measured 
 distance in the OKLab colour space x 100 (about 2 = just noticeable, 8+ = easy to tell apart).
 
 What is checked:
-  * region colours: every pair of NEIGHBOURING arcs in the chord diagram (the order they sit
+  * region colours: every pair of neighbouring arcs in the chord diagram (the order they sit
     around the circle). Eight hues cannot all be told apart under every deficiency, so the
     page never relies on region colour alone: every arc carries its name, and the closest
     non-neighbouring pair is printed for information only.

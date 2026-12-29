@@ -20,7 +20,7 @@ Steps
     per country (immigrants and emigrants) and per region pair (female counts).
  7. Keep country-to-country corridors (pruned to corridors that reached
     at least MIN_CORRIDOR people in some year, to keep the file small;
-    all totals above are computed BEFORE pruning so nothing is lost there).
+    all totals above are computed before pruning, so nothing is lost there).
 """
 import json, sys
 import openpyxl
